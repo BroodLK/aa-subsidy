@@ -13,7 +13,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="subsidyconfig",
             name="ignore_zero_isk_contracts",
-            field=models.BooleanField(default=True, help_text="Ignore zero-ISK contracts in subsidy workflows"),
+            field=models.BooleanField(
+                default=True, help_text="Ignore zero-ISK contracts in subsidy workflows"
+            ),
         ),
         migrations.AddField(
             model_name="subsidyconfig",

@@ -1,0 +1,276 @@
+# Apply to all files without committing:
+#   pre-commit run --all-files
+# Update this file:
+#   pre-commit autoupdate --freeze
+
+# Set the default language versions for the hooks
+default_language_version:
+  python: python3  # Force all Python hooks to use Python 3
+  node: 22.13.1  # Force all Node hooks to use this specific Node version
+
+# https://pre-commit.ci/
+ci:
+  autofix_commit_msg: |
+    [pre-commit.ci] auto fixes from pre-commit.com hooks
+
+    for more information, see https://pre-commit.ci
+  autofix_prs: false
+  autoupdate_branch: ''
+  autoupdate_commit_msg: '[pre-commit.ci] pre-commit autoupdate'
+  autoupdate_schedule: monthly
+  skip:
+    - eslint  # Fails due to missing node environment in CI
+  submodules: false
+
+# Globally exclude files
+# https://pre-commit.com/#top_level-exclude
+exclude: |
+  (?x)(
+    .github/|
+    .idea/|
+    LICENSE|
+    .min(.css|.css.map|.js|.js.map)|
+    locale/|
+    static/(.*)/libs/|
+    log/|
+    repro_.*\.py|
+    trigger_.*\.py|
+    inspect_.*\.py|
+    check_.*\.py|
+    test_logging\.py
+  )
+
+# pre-commit setup
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      # Identify invalid files
+      - id: check-ast
+        name: check-ast (Python)
+        description: Check for syntax errors in Python files.
+
+      - id: check-yaml
+        name: check-yaml (YAML)
+        description: Check for syntax errors in YAML files.
+
+      - id: check-json
+        name: check-json (JSON)
+        description: Check for syntax errors in JSON files.
+
+      - id: check-toml
+        name: check-toml (TOML)
+        description: Check for syntax errors in TOML files.
+
+      - id: check-xml
+        name: check-xml (XML)
+        description: Check for syntax errors in XML files.
+
+      # git checks
+      - id: check-merge-conflict
+        name: Check for merge conflict strings
+        description: Check for files that contain merge conflict strings.
+
+      - id: check-added-large-files
+        name: Check for large files
+        description: Check for large files that were added to the repository.
+        args:
+          - --maxkb=2048  # 2 MB
+
+      - id: detect-private-key
+        name: Detect private key
+        description: Check for private keys in the repository.
+
+      - id: check-case-conflict
+        name: Check for case conflicts
+        description: Check for files with names that differ only in case.
+
+      # Python checks
+      - id: check-docstring-first
+        name: Check for docstring in first line
+        description: Check that the first line of a file is a docstring.
+
+      - id: debug-statements
+        name: Check for debug statements
+        description: Check for print statements and pdb imports.
+
+      - id: requirements-txt-fixer
+        name: Fix requirements.txt
+        description: Fix the formatting of requirements.txt files.
+
+      - id: fix-byte-order-marker
+        name: Fix byte order marker
+        description: Fix the byte order marker in Python files.
+
+      - id: check-builtin-literals
+        name: Check for built-in literals
+        description: Check for built-in literals in Python code.
+
+      # General quality checks
+      - id: mixed-line-ending
+        name: Mixed line ending
+        description: Check for mixed line endings.
+        args:
+          - --fix=lf
+
+      - id: trailing-whitespace
+        name: Trailing whitespace
+        description: Check for trailing whitespace.
+        args:
+          - --markdown-linebreak-ext=md
+
+      - id: check-executables-have-shebangs
+        name: Check for shebangs in executables
+        description: Check that executables have shebangs.
+
+      - id: end-of-file-fixer
+        name: End of file fixer
+        description: Ensure that files end with a newline.
+
+  - repo: https://github.com/pre-commit/pygrep-hooks
+    rev: 3a6eb0fadf60b3cccfd80bad9dbb6fae7e47b316  # frozen: v1.10.0
+    hooks:
+      - id: python-check-blanket-noqa  # Enforce that noqa annotations always occur with specific codes. Sample annotations: # noqa: F401, # noqa: F401,W203
+        name: Check for blanket noqa
+        description: Check for blanket noqa annotations.
+
+      - id: python-check-blanket-type-ignore  # Enforce that # type: ignore annotations always occur with specific codes. Sample annotations: # type: ignore[attr-defined], # type: ignore[attr-defined, name-defined]
+        name: Check for blanket type ignore
+        description: Check for blanket type ignore annotations.
+
+      - id: python-check-mock-methods  # Prevent common mistakes of assert mck.not_called(), assert mck.called_once_with(...) and mck.assert_called
+        name: Check for mock methods
+        description: Check for common mistakes of mock methods.
+
+      - id: python-no-eval  # A quick check for the eval() built-in function
+        name: Check for eval
+        description: Check for the eval() built-in function.
+
+      - id: python-no-log-warn  #  A quick check for the deprecated .warn() method of python loggers
+        name: Check for log warn
+        description: Check for the deprecated .warn() method of python loggers.
+
+      - id: python-use-type-annotations  # Enforce that python3.6+ type annotations are used instead of type comments
+        name: Use type annotations
+        description: Enforce that python3.6+ type annotations are used instead of type comments.
+
+  - repo: https://github.com/editorconfig-checker/editorconfig-checker.python
+    rev: e8b4e28241a9ae8296ba6e4a491b5da4eda73283  # frozen: 3.11.1
+    hooks:
+      - id: editorconfig-checker
+        name: EditorConfig Checker
+        description: Check for compliance with the definitions in the EditorConfig file.
+
+  - repo: https://github.com/adamchainz/django-upgrade
+    rev: e668ea858b908d23a9702b24214f4fc5d07ed50f  # frozen: 1.32.0
+    hooks:
+      - id: django-upgrade
+        name: Django upgrade
+        description: Upgrade Django code to a target version.
+        args:
+          - --target-version=4.2  # Minimum supported Django version for AA. Update as needed.
+
+  - repo: https://github.com/asottile/pyupgrade
+    rev: 75992aaa40730136014f34227e0135f63fc951b4  # frozen: v3.21.2
+    hooks:
+      - id: pyupgrade
+        name: PyUpgrade
+        description: Upgrade syntax to newer versions of Python.
+        args:
+          - --py310-plus  # Minimum required Python version for AA. Update as needed.
+
+  - repo: https://github.com/pycqa/flake8
+    rev: d93590f5be797aabb60e3b09f2f52dddb02f349f  # frozen: 7.3.0
+    hooks:
+      - id: flake8
+        name: Flake8
+        description: Check for style and complexity issues in Python code.
+
+  - repo: https://github.com/asottile/yesqa
+    rev: f2ae90cf9e1661ade79d0881186ce4fd7ba6ee79  # frozen: v1.5.0
+    hooks:
+      - id: yesqa
+        name: YesQA
+        description: Check for extraneous `# noqa` comments.
+
+  - repo: https://github.com/PyCQA/isort
+    rev: 131f4adcd5582bfc53928ab0d740eceb8b506b6c  # frozen: 9.0.1
+    hooks:
+      - id: isort
+        name: Isort
+        description: Sort imports.
+        args:
+          - --profile=black
+
+  - repo: https://github.com/Pierre-Sassoulas/black-disable-checker/
+    rev: e37d202bbc277a1e0b2ecbdd6ececd74c8b0352e  # frozen: v1.1.3
+    hooks:
+      - id: black-disable-checker
+        name: Black disable checker
+        description: Check for black disable comments.
+
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 4160603246a6b365d4a2af661c6d71b0a0f50478  # frozen: 26.5.1
+    hooks:
+      - id: black
+        name: Black
+        description: Format Python code.
+        args:
+          - --target-version=py310  # Minimum required Python version for AA. Update as needed.
+
+  - repo: https://github.com/asottile/blacken-docs
+    rev: dda8db18cfc68df532abf33b185ecd12d5b7b326  # frozen: 1.20.0
+    hooks:
+      - id: blacken-docs
+        name: Blacken docs
+        description: Format Python code in documentation files.
+        additional_dependencies:
+          - black==26.5.1  # https://github.com/psf/black/releases/latest
+        args:
+          - --target-version=py310  # Minimum required Python version for AA. Update as needed.
+
+  - repo: https://github.com/tox-dev/tox-ini-fmt
+    rev: 241ced4140307006cfd8b2b9ccfd43b1139cfe4a  # frozen: 1.9.0
+    hooks:
+      - id: tox-ini-fmt
+        name: tox.ini formatter
+        description: Format the tox.ini file.
+
+  - repo: https://github.com/tox-dev/pyproject-fmt
+    rev: 3b42b9776870badc9eaffdef9a4a0834b764d87c  # frozen: v2.29.3
+    hooks:
+      - id: pyproject-fmt
+        name: pyproject.toml formatter
+        description: Format the pyproject.toml file.
+        args:
+          - --indent=4
+        additional_dependencies:
+          - tox==4.61.2  # https://github.com/tox-dev/tox/releases/latest
+
+  - repo: https://github.com/abravalheri/validate-pyproject
+    rev: 17e12779811926f000bdfa1795f9e3735dd71ac3  # frozen: 0.26
+    hooks:
+      - id: validate-pyproject
+        name: Validate pyproject.toml
+        description: Validate the pyproject.toml file.
+
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: c4654a7e007c9619a5eb63c39a456572a0fa1851  # frozen: 0.38.0
+    hooks:
+      - id: check-github-actions
+        name: Check GitHub Actions
+        description: This hook checks that GitHub Actions files are valid.
+        args:
+          - --verbose
+
+      - id: check-github-workflows
+        name: Check GitHub Workflows
+        description: This hook checks that GitHub Workflows files are valid.
+        args:
+          - --verbose
+
+      - id: check-dependabot
+        name: Check Dependabot Configuration
+        description: This hook checks that Dependabot configuration files are valid.
+        args:
+          - --verbose

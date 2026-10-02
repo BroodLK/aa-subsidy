@@ -118,7 +118,7 @@
         fitNameEl.innerHTML = `<span class="text-muted">${fitName}</span>`;
 
         hintEl.innerHTML = `· Needed: <b>${needed.toLocaleString()}</b><br> · Available: <b>${available.toLocaleString()}</b><br> · Claimed (all): <b>${claimedTotal.toLocaleString()}</b><br> · Claimed by You: <b>${claimedMe.toLocaleString()}</b><br> · Claimed by: <b>${claimants}</b>`;
-        
+
         if (window.AASubsidyConfig.isAdmin && adminClaimantsSection && claimantsContainer) {
             claimantsContainer.innerHTML = '';
             if (claimantsRaw) {
@@ -156,7 +156,7 @@
             const fitId = fitIdEl.value;
             if (!userId || !fitId) return;
             if (!confirm('Are you sure you want to clear this claim?')) return;
-            
+
             try {
                 showLoading();
                 const resp = await fetch(window.AASubsidyConfig.deleteClaimUrl, {
@@ -311,7 +311,7 @@
     const sortBy = (idx, dir) => {
       const container = document.querySelector('.allianceauth-subsidy-plugin');
       const tables = container ? container.querySelectorAll('table.table-bordered') : document.querySelectorAll('table.table-bordered');
-      
+
       tables.forEach(table => {
           if (!table.tBodies || !table.tBodies[0]) return;
           const tbody = table.tBodies[0];
@@ -328,7 +328,7 @@
             if (A < B) return dir === 'asc' ? -1 : 1;
             return dir === 'asc' ? 1 : -1;
           });
-          
+
           const fragment = document.createDocumentFragment();
           rows.forEach(r => fragment.appendChild(r));
           tbody.appendChild(fragment);
@@ -347,7 +347,7 @@
 
     const container = document.querySelector('.allianceauth-subsidy-plugin');
     const headers = container ? container.querySelectorAll('table.table-bordered thead th') : document.querySelectorAll('table.table-bordered thead th');
-    
+
     headers.forEach((th) => {
       if (!th.getAttribute('data-col')) return;
       th.addEventListener('click', () => {

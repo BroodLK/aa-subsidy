@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
-from typing import Iterable
 
 from django.db.models import Q, QuerySet
 
@@ -27,7 +27,9 @@ def title_matches_patterns(title: str | None, patterns: Iterable[str]) -> bool:
     if not normalized_title:
         return False
     for pattern in patterns:
-        if re.match(wildcard_pattern_to_regex(pattern), normalized_title, flags=re.IGNORECASE):
+        if re.match(
+            wildcard_pattern_to_regex(pattern), normalized_title, flags=re.IGNORECASE
+        ):
             return True
     return False
 
@@ -49,7 +51,9 @@ def should_ignore_contract(
 
 
 def apply_contract_exclusions(qs: QuerySet, cfg) -> QuerySet:
-    patterns = normalize_title_patterns(getattr(cfg, "ignored_contract_title_patterns", ""))
+    patterns = normalize_title_patterns(
+        getattr(cfg, "ignored_contract_title_patterns", "")
+    )
     ignore_zero_isk = bool(getattr(cfg, "ignore_zero_isk_contracts", False))
 
     if ignore_zero_isk:

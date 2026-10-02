@@ -13,10 +13,14 @@ class General(models.Model):
             ("subsidy_admin", "Can adjust subsidy settings"),
         )
 
+
 class DoctrineSystem(models.Model):
     name = models.CharField(max_length=100, unique=True)
     description = models.TextField(blank=True, default="")
-    is_active = models.BooleanField(default=True, help_text="If inactive, it won't be shown in the summary page or admin by default")
+    is_active = models.BooleanField(
+        default=True,
+        help_text="If inactive, it won't be shown in the summary page or admin by default",
+    )
 
     def __str__(self) -> str:
         return self.name
@@ -25,9 +29,17 @@ class DoctrineSystem(models.Model):
         verbose_name = "Doctrine System"
         verbose_name_plural = "Doctrine Systems"
 
+
 class DoctrineLocation(models.Model):
-    system = models.ForeignKey(DoctrineSystem, on_delete=models.CASCADE, related_name="locations")
-    location = models.ForeignKey("eveuniverse.EveEntity", on_delete=models.CASCADE, related_name="+", help_text="Station, Structure or System")
+    system = models.ForeignKey(
+        DoctrineSystem, on_delete=models.CASCADE, related_name="locations"
+    )
+    location = models.ForeignKey(
+        "eveuniverse.EveEntity",
+        on_delete=models.CASCADE,
+        related_name="+",
+        help_text="Station, Structure or System",
+    )
 
     def __str__(self) -> str:
         return f"{self.system.name}: {self.location.name}"
@@ -37,10 +49,19 @@ class DoctrineLocation(models.Model):
         verbose_name_plural = "Doctrine Locations"
         unique_together = ("system", "location")
 
+
 class FittingRequest(models.Model):
-    system = models.ForeignKey(DoctrineSystem, on_delete=models.CASCADE, related_name="fitting_requests", null=True)
+    system = models.ForeignKey(
+        DoctrineSystem,
+        on_delete=models.CASCADE,
+        related_name="fitting_requests",
+        null=True,
+    )
     fitting = models.ForeignKey(
-        "fittings.Fitting", on_delete=models.CASCADE, related_name="subsidy_requests", db_index=True
+        "fittings.Fitting",
+        on_delete=models.CASCADE,
+        related_name="subsidy_requests",
+        db_index=True,
     )
     requested = models.IntegerField(default=0)
 
@@ -49,9 +70,13 @@ class FittingRequest(models.Model):
         verbose_name_plural = "Fitting Requests"
         unique_together = ("system", "fitting")
 
+
 class SubsidyItemPrice(models.Model):
     eve_type = models.OneToOneField(
-        "eveuniverse.EveType", on_delete=models.CASCADE, related_name="subsidy_price", db_index=True
+        "eveuniverse.EveType",
+        on_delete=models.CASCADE,
+        related_name="subsidy_price",
+        db_index=True,
     )
     sell = models.DecimalField(max_digits=20, decimal_places=2, default=0)
     buy = models.DecimalField(max_digits=20, decimal_places=2, default=0)
@@ -77,13 +102,22 @@ class CorporateContractSubsidy(models.Model):
     reason = models.TextField(blank=True, default="")
     paid = models.BooleanField(default=False)
     exempt = models.BooleanField(default=False)
-    forced_fitting = models.ForeignKey("fittings.Fitting", null=True, blank=True, on_delete=models.SET_NULL, related_name="forced_contracts", db_index=True)
+    forced_fitting = models.ForeignKey(
+        "fittings.Fitting",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="forced_contracts",
+        db_index=True,
+    )
 
     class Meta:
         verbose_name = "Corporate Contract Subsidy"
         verbose_name_plural = "Corporate Contract Subsidies"
         constraints = [
-            models.UniqueConstraint(fields=["contract"], name="uniq_subsidy_per_contract"),
+            models.UniqueConstraint(
+                fields=["contract"], name="uniq_subsidy_per_contract"
+            ),
         ]
         indexes = [
             models.Index(fields=["contract"], name="uniqs_subsidy_per_contract"),
@@ -114,7 +148,9 @@ class DoctrineMatchProfile(models.Model):
         related_name="match_profile",
     )
     enabled = models.BooleanField(default=True)
-    auto_match_threshold = models.DecimalField(max_digits=5, decimal_places=2, default=95)
+    auto_match_threshold = models.DecimalField(
+        max_digits=5, decimal_places=2, default=95
+    )
     review_threshold = models.DecimalField(max_digits=5, decimal_places=2, default=80)
     allow_extra_items = models.BooleanField(default=True)
     allow_meta_variants = models.BooleanField(default=False)
@@ -160,7 +196,9 @@ class DoctrineItemRule(models.Model):
         on_delete=models.CASCADE,
         related_name="+",
     )
-    rule_kind = models.CharField(max_length=16, choices=RULE_KIND, default=RULE_REQUIRED)
+    rule_kind = models.CharField(
+        max_length=16, choices=RULE_KIND, default=RULE_REQUIRED
+    )
     quantity_mode = models.CharField(max_length=16, choices=QTY_MODE, default=QTY_EXACT)
     expected_quantity = models.IntegerField(default=1)
     min_quantity = models.IntegerField(default=0)
@@ -207,7 +245,9 @@ class DoctrineSubstitutionRule(models.Model):
         on_delete=models.CASCADE,
         related_name="+",
     )
-    rule_type = models.CharField(max_length=20, choices=RULE_TYPE, default=RULE_SPECIFIC)
+    rule_type = models.CharField(
+        max_length=20, choices=RULE_TYPE, default=RULE_SPECIFIC
+    )
     max_meta_level_delta = models.IntegerField(default=0)
     same_slot_only = models.BooleanField(default=True)
     same_group_only = models.BooleanField(default=True)
@@ -295,8 +335,12 @@ class DoctrineMatchResult(models.Model):
         on_delete=models.SET_NULL,
         related_name="doctrine_match_results",
     )
-    match_source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default=SOURCE_AUTO)
-    match_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_NEEDS_REVIEW)
+    match_source = models.CharField(
+        max_length=20, choices=SOURCE_CHOICES, default=SOURCE_AUTO
+    )
+    match_status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=STATUS_NEEDS_REVIEW
+    )
     score = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     hard_failures_json = models.TextField(default="[]", blank=True)
     warnings_json = models.TextField(default="[]", blank=True)
@@ -389,18 +433,30 @@ class DoctrineContractDecision(models.Model):
         except (TypeError, ValueError):
             return {}
 
+
 class SubsidyConfig(models.Model):
     PRICE_BASIS_CHOICES = (
         ("sell", "Jita Sell"),
         ("buy", "Jita Buy"),
     )
-    price_basis = models.CharField(max_length=4, choices=PRICE_BASIS_CHOICES, default="sell")
-    pct_over_basis = models.DecimalField(max_digits=6, decimal_places=4, default=0.10, help_text="e.g. 0.10 for 10%")
+    price_basis = models.CharField(
+        max_length=4, choices=PRICE_BASIS_CHOICES, default="sell"
+    )
+    pct_over_basis = models.DecimalField(
+        max_digits=6, decimal_places=4, default=0.10, help_text="e.g. 0.10 for 10%"
+    )
     cost_per_m3 = models.DecimalField(max_digits=20, decimal_places=4, default=250)
-    rounding_increment = models.IntegerField(default=250000, help_text="ISK rounding increment")
+    rounding_increment = models.IntegerField(
+        default=250000, help_text="ISK rounding increment"
+    )
     deleted_check = models.BooleanField(default=True)
-    corporation_id = models.IntegerField(default=1, help_text="The ID of the corporation whose contracts should be subsidized")
-    ignore_zero_isk_contracts = models.BooleanField(default=True, help_text="Ignore zero-ISK contracts in subsidy workflows")
+    corporation_id = models.IntegerField(
+        default=1,
+        help_text="The ID of the corporation whose contracts should be subsidized",
+    )
+    ignore_zero_isk_contracts = models.BooleanField(
+        default=True, help_text="Ignore zero-ISK contracts in subsidy workflows"
+    )
     ignored_contract_title_patterns = models.TextField(
         blank=True,
         default="INDY-*",
@@ -426,11 +482,7 @@ class SubsidyConfig(models.Model):
 
     @classmethod
     def active(cls) -> "SubsidyConfig":
-        obj = (
-            cls.objects.exclude(corporation_id=1)
-            .order_by("-id")
-            .first()
-        )
+        obj = cls.objects.exclude(corporation_id=1).order_by("-id").first()
         if obj:
             return obj
 
@@ -441,7 +493,12 @@ class SubsidyConfig(models.Model):
 
 
 class UserTablePreference(models.Model):
-    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="aasubsidy_table_prefs", db_index=True)
+    user = models.ForeignKey(
+        "auth.User",
+        on_delete=models.CASCADE,
+        related_name="aasubsidy_table_prefs",
+        db_index=True,
+    )
     table_key = models.CharField(max_length=100, default="contracts", db_index=True)
     sort_idx = models.IntegerField(default=0)
     sort_dir = models.CharField(max_length=4, default="desc")
@@ -457,8 +514,18 @@ class UserTablePreference(models.Model):
 
 
 class FittingClaim(models.Model):
-    fitting = models.ForeignKey("fittings.Fitting", on_delete=models.CASCADE, related_name="subsidy_claims", db_index=True)
-    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="subsidy_fitting_claims", db_index=True)
+    fitting = models.ForeignKey(
+        "fittings.Fitting",
+        on_delete=models.CASCADE,
+        related_name="subsidy_claims",
+        db_index=True,
+    )
+    user = models.ForeignKey(
+        "auth.User",
+        on_delete=models.CASCADE,
+        related_name="subsidy_fitting_claims",
+        db_index=True,
+    )
     quantity = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 

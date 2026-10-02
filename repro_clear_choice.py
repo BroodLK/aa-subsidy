@@ -1,12 +1,14 @@
 import os
+
 import django
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "testauth.settings.local")
 django.setup()
 
 from corptools.models import CorporateContract
-from aasubsidy.models import CorporateContractSubsidy, DoctrineMatchResult
+
 from aasubsidy.contracts.matching import match_contract
+from aasubsidy.models import CorporateContractSubsidy, DoctrineMatchResult
 
 # Find a contract
 cc = CorporateContract.objects.first()
@@ -18,6 +20,7 @@ print(f"Testing with contract PK={cc.pk}, ESI ID={cc.contract_id}")
 
 # Force a fit (assuming fitting with ID 1 exists, otherwise find one)
 from fittings.models import Fitting
+
 fit = Fitting.objects.first()
 if not fit:
     print("No fittings found")

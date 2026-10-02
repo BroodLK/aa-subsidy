@@ -3,12 +3,11 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, time, timedelta
 
+from corptools.models import CorporateContract
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
-
-from corptools.models import CorporateContract
 
 from aasubsidy.contracts.filters import apply_contract_exclusions
 from aasubsidy.contracts.matching import match_contracts
@@ -80,7 +79,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        corporation_id = options.get("corporation_id") or SubsidyConfig.active().corporation_id
+        corporation_id = (
+            options.get("corporation_id") or SubsidyConfig.active().corporation_id
+        )
         chunk_size = int(options.get("chunk_size") or 250)
         dry_run = bool(options.get("dry_run"))
         only_missing_results = bool(options.get("only_missing_results"))
@@ -105,8 +106,14 @@ class Command(BaseCommand):
         statuses = self._normalize_statuses(options.get("status") or [])
         contract_id_start = options.get("contract_id_start")
         contract_id_end = options.get("contract_id_end")
-        if contract_id_start and contract_id_end and int(contract_id_start) > int(contract_id_end):
-            raise CommandError("--contract-id-start cannot be greater than --contract-id-end.")
+        if (
+            contract_id_start
+            and contract_id_end
+            and int(contract_id_start) > int(contract_id_end)
+        ):
+            raise CommandError(
+                "--contract-id-start cannot be greater than --contract-id-end."
+            )
 
         cfg = SubsidyConfig.active()
         corporation_id = _effective_corporation_id(corporation_id)
@@ -132,10 +139,14 @@ class Command(BaseCommand):
 
         total = qs.count()
         if total == 0:
-            self.stdout.write(self.style.WARNING("No contracts matched the selected filters."))
+            self.stdout.write(
+                self.style.WARNING("No contracts matched the selected filters.")
+            )
             return
 
-        self.stdout.write(self.style.MIGRATE_HEADING("Backfilling doctrine match results..."))
+        self.stdout.write(
+            self.style.MIGRATE_HEADING("Backfilling doctrine match results...")
+        )
         self.stdout.write(
             f"corporation_id={corporation_id} total={total} chunk_size={chunk_size} dry_run={dry_run} "
             f"only_missing_results={only_missing_results}"
@@ -158,7 +169,9 @@ class Command(BaseCommand):
         source_counts: Counter[str] = Counter()
 
         batch: list[int] = []
-        for contract_pk in qs.values_list("id", flat=True).iterator(chunk_size=chunk_size):
+        for contract_pk in qs.values_list("id", flat=True).iterator(
+            chunk_size=chunk_size
+        ):
             batch.append(int(contract_pk))
             if len(batch) < chunk_size:
                 continue
@@ -181,7 +194,9 @@ class Command(BaseCommand):
             self.stdout.write(f"processed {processed}/{total}")
 
         suffix = " (dry-run)" if dry_run else ""
-        self.stdout.write(self.style.SUCCESS(f"Doctrine match backfill complete{suffix}."))
+        self.stdout.write(
+            self.style.SUCCESS(f"Doctrine match backfill complete{suffix}.")
+        )
         self.stdout.write(
             "match_status counts: "
             + ", ".join(
@@ -214,7 +229,9 @@ class Command(BaseCommand):
     def _normalize_statuses(self, raw_statuses: list[str]) -> list[str]:
         normalized: list[str] = []
         for raw in raw_statuses:
-            parts = [part.strip().lower() for part in str(raw).split(",") if part.strip()]
+            parts = [
+                part.strip().lower() for part in str(raw).split(",") if part.strip()
+            ]
             normalized.extend(parts)
         return normalized
 

@@ -16,7 +16,7 @@ license = { file = "LICENSE" }
 authors = [
     { name = "BioBrute", email = "BioBrute@figl.us" },
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.13"
 classifiers = [
     "Environment :: Web Environment",
     "Framework :: Django",
@@ -30,7 +30,6 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
     "Topic :: Internet :: WWW/HTTP",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
@@ -42,13 +41,11 @@ dependencies = [
     "allianceauth-corptools>=3.0.0b13",
     "fittings>=2.3.2",
 ]
-urls.Changelog = "https://github.com/BroodLK/aa-subsidy/blob/master/CHANGELOG.md"
 urls."Issue / Bug Reports" = "https://github.com/BroodLK/aa-subsidy/issues"
+urls.Changelog = "https://github.com/BroodLK/aa-subsidy/blob/master/CHANGELOG.md"
 
-[tool.hatch.version]
-path = "aasubsidy/__init__.py"
-
-[tool.hatch.build]
-include = [
+[tool.hatch]
+version.path = "aasubsidy/__init__.py"
+build.include = [
     "/aasubsidy",
 ]

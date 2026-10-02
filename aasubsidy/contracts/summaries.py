@@ -1,38 +1,36 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from decimal import Decimal, ROUND_UP
-from typing import Dict, Iterable, List, Tuple
-from django.utils import timezone
+from decimal import ROUND_UP, Decimal
 
+from allianceauth.eveonline.models import EveCharacter
+from corptools.models import CorporateContract
 from django.db.models import (
     DecimalField,
     ExpressionWrapper,
     F,
     OuterRef,
-    Prefetch,
     Q,
     Subquery,
     Sum,
     Value,
 )
 from django.db.models.functions import Coalesce
-
+from django.utils import timezone
 from eveuniverse.models import EveType
-from fittings.models import Fitting, FittingItem, Doctrine
-from .filters import apply_contract_exclusions
-from ..helpers.db import Ceil, Round
+from fittings.models import Doctrine, Fitting, FittingItem
+
+from ..helpers.db import Ceil
 from ..models import (
+    DoctrineSystem,
     FittingClaim,
     FittingRequest,
     SubsidyConfig,
     SubsidyItemPrice,
-    DoctrineSystem,
 )
-from corptools.models import CorporateContract
-from .matching import get_or_match_contracts
-from allianceauth.eveonline.models import EveCharacter
 from ..tasks import _effective_corporation_id
+from .filters import apply_contract_exclusions
+from .matching import get_or_match_contracts
 
 INCR = 250_000
 
@@ -117,8 +115,9 @@ def claimed_multibuy_summary(user_id: int | None) -> dict:
     type_ids = sorted(type_totals.keys())
     price_by_type = {
         int(type_id): Decimal(sell or 0)
-        for type_id, sell in SubsidyItemPrice.objects.filter(eve_type_id__in=type_ids)
-        .values_list("eve_type_id", "sell")
+        for type_id, sell in SubsidyItemPrice.objects.filter(
+            eve_type_id__in=type_ids
+        ).values_list("eve_type_id", "sell")
     }
     volume_by_type = {
         int(row["id"]): Decimal(row["eff_volume"] or 0)
@@ -155,7 +154,7 @@ def doctrine_stock_summary(
     start,
     end,
     corporation_id: int | None = None,
-    statuses: Tuple[str, ...] | None = ("outstanding",),
+    statuses: tuple[str, ...] | None = ("outstanding",),
     request_user_id: int | None = None,
 ):
     cfg_model = SubsidyConfig.active()
@@ -180,16 +179,13 @@ def doctrine_stock_summary(
     else:
         status_q = Q(status__iexact="outstanding")
 
-    contract_qs = (
-        CorporateContract.objects.filter(
-            status_q,
-            corporation_id=corporation_id,
-            date_expired__gt=timezone.now(),
-            date_issued__gte=start,
-            date_issued__lte=end,
-        )
-        .select_related("start_location_name__system")
-    )
+    contract_qs = CorporateContract.objects.filter(
+        status_q,
+        corporation_id=corporation_id,
+        date_expired__gt=timezone.now(),
+        date_issued__gte=start,
+        date_issued__lte=end,
+    ).select_related("start_location_name__system")
     contract_qs = apply_contract_exclusions(contract_qs, cfg_model)
 
     # Use values to avoid object overhead and ensure we get the IDs correctly
@@ -237,11 +233,12 @@ def doctrine_stock_summary(
     contract_pks = [int(pk) for pk in contract_qs.values_list("pk", flat=True)]
     match_map = get_or_match_contracts(contract_pks, persist=True, refresh=False)
 
-    matched_fit_map: Dict[int, int] = {
+    matched_fit_map: dict[int, int] = {
         contract_pk: int(result.matched_fitting_id)
         for contract_pk, result in match_map.items()
         if result.matched_fitting_id
-        and Decimal(str(result.score or 0)) >= Decimal(str(cfg_model.close_match_threshold))
+        and Decimal(str(result.score or 0))
+        >= Decimal(str(cfg_model.close_match_threshold))
     }
 
     DEC_0 = DecimalField(max_digits=30, decimal_places=0)
@@ -293,9 +290,9 @@ def doctrine_stock_summary(
     )
 
     ship_sell = Subquery(
-        SubsidyItemPrice.objects.filter(eve_type_id=OuterRef("ship_type_type_id")).values(
-            price_field
-        )[:1],
+        SubsidyItemPrice.objects.filter(
+            eve_type_id=OuterRef("ship_type_type_id")
+        ).values(price_field)[:1],
         output_field=DEC_2,
     )
     ship_vol = Subquery(
@@ -316,7 +313,9 @@ def doctrine_stock_summary(
                 Subquery(items_volume, output_field=DEC_4),
                 Value(Decimal("0"), output_field=DEC_4),
             ),
-            ship_sell_isk_raw=Coalesce(ship_sell, Value(Decimal("0"), output_field=DEC_2)),
+            ship_sell_isk_raw=Coalesce(
+                ship_sell, Value(Decimal("0"), output_field=DEC_2)
+            ),
             ship_volume_m3=Coalesce(ship_vol, Value(Decimal("0"), output_field=DEC_4)),
         )
         .annotate(
@@ -344,8 +343,12 @@ def doctrine_stock_summary(
             ),
         )
         .annotate(
-            jita_sell_isk=ExpressionWrapper(F("items_sell_isk") + F("ship_sell_isk"), output_field=DEC_2),
-            total_vol=ExpressionWrapper(F("items_volume_m3") + F("ship_volume_m3"), output_field=DEC_4),
+            jita_sell_isk=ExpressionWrapper(
+                F("items_sell_isk") + F("ship_sell_isk"), output_field=DEC_2
+            ),
+            total_vol=ExpressionWrapper(
+                F("items_volume_m3") + F("ship_volume_m3"), output_field=DEC_4
+            ),
         )
     )
 
@@ -354,7 +357,7 @@ def doctrine_stock_summary(
         .prefetch_related("locations")
         .order_by("name")
     )
-    system_locations: Dict[int, set] = {}
+    system_locations: dict[int, set] = {}
     for system in systems:
         locs = {loc.location_id for loc in system.locations.all()}
         if locs:
@@ -365,15 +368,15 @@ def doctrine_stock_summary(
     per_m3 = Decimal(cfg["m3"])
 
     fit_ids = list(Fitting.objects.values_list("id", flat=True))
-    claims_by_fit: Dict[int, int] = defaultdict(int)
-    my_claims_by_fit: Dict[int, int] = defaultdict(int)
+    claims_by_fit: dict[int, int] = defaultdict(int)
+    my_claims_by_fit: dict[int, int] = defaultdict(int)
 
     from ..contracts.view import get_main_for_character
 
     # claimants_display[fit_id] = string representation
     # claimants_raw_str[fit_id] = "user_id:name:qty|user_id:name:qty"
-    claimants_display: Dict[int, str] = {}
-    claimants_raw_str: Dict[int, str] = {}
+    claimants_display: dict[int, str] = {}
+    claimants_raw_str: dict[int, str] = {}
 
     user_any_char = {
         row["user_id"]: EveCharacter.objects.filter(
@@ -401,15 +404,17 @@ def doctrine_stock_summary(
         any_char = user_any_char.get(uid)
         main_char = get_main_for_character(any_char) if any_char else None
         name = getattr(main_char, "character_name", None) or "Unknown"
-        
+
         existing = claimants_display.get(fid, "")
         piece = f"{name} ({qty})"
         claimants_display[fid] = f"{existing}, {piece}"[2:] if existing else piece
-        
+
         # Format: user_id:name:quantity
         raw_piece = f"{uid}:{name}:{qty}"
         existing_raw = claimants_raw_str.get(fid, "")
-        claimants_raw_str[fid] = f"{existing_raw}|{raw_piece}" if existing_raw else raw_piece
+        claimants_raw_str[fid] = (
+            f"{existing_raw}|{raw_piece}" if existing_raw else raw_piece
+        )
 
     for c in (
         FittingClaim.objects.filter(fitting_id__in=fit_ids)
@@ -436,7 +441,7 @@ def doctrine_stock_summary(
 
     for system in systems:
         allowed_locations = system_locations.get(system.id)
-        system_stock_counts: Dict[int, int] = defaultdict(int)
+        system_stock_counts: dict[int, int] = defaultdict(int)
 
         for cid, fit_id in matched_fit_map.items():
             if allowed_locations is not None:
@@ -451,7 +456,9 @@ def doctrine_stock_summary(
         # Calculate doctrine-level totals for this system
         # requested_per_fit[fit_id] = FittingRequest.requested in this system
         system_fit_reqs = dict(
-            FittingRequest.objects.filter(system=system).values_list("fitting_id", "requested")
+            FittingRequest.objects.filter(system=system).values_list(
+                "fitting_id", "requested"
+            )
         )
         doctrine_sum_req = defaultdict(int)
         for d in all_doctrines:
@@ -510,7 +517,7 @@ def doctrine_stock_summary(
                 # Convert to list to avoid mutating the original
                 sorted_docs = sorted(
                     fitting_doctrines,
-                    key=lambda doc: (-doctrine_sum_req[doc.id], doc.name)
+                    key=lambda doc: (-doctrine_sum_req[doc.id], doc.name),
                 )
                 best_doctrine_name = sorted_docs[0].name
                 best_doctrine_id = sorted_docs[0].id
@@ -555,7 +562,7 @@ def doctrine_stock_summary(
 
 
 def doctrine_insights(corporation_id: int | None = None):
-    from .payments import _user_id_for_issuer_eve_id, _main_name_for_user_id
+    from .payments import _main_name_for_user_id, _user_id_for_issuer_eve_id
 
     cfg_model = SubsidyConfig.active()
     cfg = _cfg()
@@ -602,14 +609,11 @@ def doctrine_insights(corporation_id: int | None = None):
     expired_contracts_qs = apply_contract_exclusions(expired_contracts_qs, cfg_model)
     all_contracts += list(expired_contracts_qs)
 
-    sold_contracts_qs = (
-        CorporateContract.objects.filter(
-            corporation__corporation__corporation_id=corporation_id,
-            status__iexact="finished",
-            date_issued__gte=sold_threshold,
-        )
-        .select_related("issuer_name", "start_location_name", "aasubsidy_meta")
-    )
+    sold_contracts_qs = CorporateContract.objects.filter(
+        corporation__corporation__corporation_id=corporation_id,
+        status__iexact="finished",
+        date_issued__gte=sold_threshold,
+    ).select_related("issuer_name", "start_location_name", "aasubsidy_meta")
     sold_contracts_qs = apply_contract_exclusions(sold_contracts_qs, cfg_model)
     all_contracts += list(sold_contracts_qs)
 
@@ -618,13 +622,22 @@ def doctrine_insights(corporation_id: int | None = None):
     contract_titles = {}
     contract_fit_pk = {}
     valid_contract_ids = set()
-    fitting_name_map = {f["pk"]: f["name"] for f in Fitting.objects.values("pk", "name")}
+    fitting_name_map = {
+        f["pk"]: f["name"] for f in Fitting.objects.values("pk", "name")
+    }
 
     for c in all_contracts:
         result = match_map.get(int(c.id))
-        if not result or result.match_status != "matched" or not result.matched_fitting_id:
+        if (
+            not result
+            or result.match_status != "matched"
+            or not result.matched_fitting_id
+        ):
             continue
-        contract_titles[int(c.id)] = result.matched_fitting_name or fitting_name_map.get(result.matched_fitting_id, "Unknown")
+        contract_titles[int(c.id)] = (
+            result.matched_fitting_name
+            or fitting_name_map.get(result.matched_fitting_id, "Unknown")
+        )
         contract_fit_pk[int(c.id)] = int(result.matched_fitting_id)
         valid_contract_ids.add(int(c.id))
 
@@ -682,11 +695,14 @@ def doctrine_insights(corporation_id: int | None = None):
                         "requested": row["stock_requested"],
                         "available": row["stock_available"],
                         "needed": row["stock_needed"],
-                        "fulfillment_pct": round(
-                            (row["stock_available"] / row["stock_requested"] * 100), 1
-                        )
-                        if row["stock_requested"] > 0
-                        else 0,
+                        "fulfillment_pct": (
+                            round(
+                                (row["stock_available"] / row["stock_requested"] * 100),
+                                1,
+                            )
+                            if row["stock_requested"] > 0
+                            else 0
+                        ),
                     }
                 )
 
@@ -713,7 +729,9 @@ def doctrine_insights(corporation_id: int | None = None):
 
     requested_by_fit = {
         r["fitting_id"]: int(r["total"] or 0)
-        for r in FittingRequest.objects.values("fitting_id").annotate(total=Sum("requested"))
+        for r in FittingRequest.objects.values("fitting_id").annotate(
+            total=Sum("requested")
+        )
     }
     doctrine_sum_req = defaultdict(int)
     for d in all_doctrines:
@@ -726,17 +744,21 @@ def doctrine_insights(corporation_id: int | None = None):
         docs = fit_to_doctrines_list.get(fid, [])
         if not docs:
             return "No Doctrine"
-        sorted_docs = sorted(docs, key=lambda doc: (-doctrine_sum_req[doc.id], doc.name))
+        sorted_docs = sorted(
+            docs, key=lambda doc: (-doctrine_sum_req[doc.id], doc.name)
+        )
         return sorted_docs[0].name
 
     fits_sold = []
     for fid, count in fits_sold_counts.items():
-        fits_sold.append({
-            "doctrine": get_best_doctrine(fid),
-            "fit_name": fitting_name_map.get(fid, "Unknown"),
-            "fit_id": fid,
-            "count": count
-        })
+        fits_sold.append(
+            {
+                "doctrine": get_best_doctrine(fid),
+                "fit_name": fitting_name_map.get(fid, "Unknown"),
+                "fit_id": fid,
+                "count": count,
+            }
+        )
     fits_sold.sort(key=lambda x: (x["doctrine"], x["fit_name"]))
 
     stock_requirements = []
@@ -747,14 +769,16 @@ def doctrine_insights(corporation_id: int | None = None):
         difference = stock_requested - sold
         if sold == 0 and stock_requested == 0:
             continue
-        stock_requirements.append({
-            "doctrine": get_best_doctrine(fid),
-            "fit_name": fitting_name_map.get(fid, "Unknown"),
-            "fit_id": fid,
-            "sold": sold,
-            "stock_requested": stock_requested,
-            "difference": difference
-        })
+        stock_requirements.append(
+            {
+                "doctrine": get_best_doctrine(fid),
+                "fit_name": fitting_name_map.get(fid, "Unknown"),
+                "fit_id": fid,
+                "sold": sold,
+                "stock_requested": stock_requested,
+                "difference": difference,
+            }
+        )
     stock_requirements.sort(key=lambda x: (x["doctrine"], x["fit_name"]))
 
     return {

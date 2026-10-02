@@ -42,23 +42,23 @@ DEBUG = False
 
 ## Insert AASubsidy's logging into Django Logging config
 # Ensure LOGGING dict structure exists
-if 'handlers' not in LOGGING:
-    LOGGING['handlers'] = {}
-if 'loggers' not in LOGGING:
-    LOGGING['loggers'] = {}
+if "handlers" not in LOGGING:
+    LOGGING["handlers"] = {}
+if "loggers" not in LOGGING:
+    LOGGING["loggers"] = {}
 
-LOGGING['handlers']['subsidy_log_file'] = {
-    'level': 'INFO',
-    'class': 'logging.handlers.RotatingFileHandler',
-    'filename': os.path.join(BASE_DIR, 'log/aasubsidy.log'),
-    'formatter': 'verbose',
-    'maxBytes': 1024 * 1024 * 5,
-    'backupCount': 5,
+LOGGING["handlers"]["subsidy_log_file"] = {
+    "level": "INFO",
+    "class": "logging.handlers.RotatingFileHandler",
+    "filename": os.path.join(BASE_DIR, "log/aasubsidy.log"),
+    "formatter": "verbose",
+    "maxBytes": 1024 * 1024 * 5,
+    "backupCount": 5,
 }
-LOGGING['loggers']['extensions.aasubsidy'] = {
-    'handlers': ['subsidy_log_file'],
-    'level': 'DEBUG',
-    'propagate': False,
+LOGGING["loggers"]["extensions.aasubsidy"] = {
+    "handlers": ["subsidy_log_file"],
+    "level": "DEBUG",
+    "propagate": False,
 }
 
 NOTIFICATIONS_REFRESH_TIME = 30

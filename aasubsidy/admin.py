@@ -1,4 +1,5 @@
 from django.contrib import admin
+
 from .models import (
     DoctrineContractDecision,
     DoctrineItemRule,
@@ -7,7 +8,6 @@ from .models import (
     DoctrineMatchResult,
     DoctrineQuantityTolerance,
     DoctrineSubstitutionRule,
-    DoctrineSystem,
     FittingClaimAutoClearance,
     SubsidyConfig,
 )
@@ -16,6 +16,7 @@ from .models import (
 class SubsidyAdminMixin:
     def has_module_permission(self, request):
         return request.user.has_perm("aasubsidy.subsidy_admin")
+
 
 @admin.register(SubsidyConfig)
 class SubsidyConfigAdmin(SubsidyAdminMixin, admin.ModelAdmin):
@@ -26,7 +27,12 @@ class SubsidyConfigAdmin(SubsidyAdminMixin, admin.ModelAdmin):
         "rounding_increment",
         "ignore_zero_isk_contracts",
     )
-    list_editable = ("pct_over_basis", "cost_per_m3", "rounding_increment", "ignore_zero_isk_contracts")
+    list_editable = (
+        "pct_over_basis",
+        "cost_per_m3",
+        "rounding_increment",
+        "ignore_zero_isk_contracts",
+    )
     radio_fields = {"price_basis": admin.HORIZONTAL}
 
     def has_view_permission(self, request, obj=None):
@@ -40,6 +46,7 @@ class SubsidyConfigAdmin(SubsidyAdminMixin, admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.has_perm("aasubsidy.subsidy_admin")
+
 
 @admin.register(DoctrineLocation)
 class DoctrineLocationAdmin(SubsidyAdminMixin, admin.ModelAdmin):
@@ -89,10 +96,19 @@ class DoctrineMatchProfileAdmin(SubsidyAdminMixin, admin.ModelAdmin):
         "allow_meta_variants",
         "allow_faction_variants",
     )
-    list_filter = ("enabled", "allow_extra_items", "allow_meta_variants", "allow_faction_variants")
+    list_filter = (
+        "enabled",
+        "allow_extra_items",
+        "allow_meta_variants",
+        "allow_faction_variants",
+    )
     search_fields = ("fitting__name",)
     raw_id_fields = ("fitting",)
-    inlines = (DoctrineItemRuleInline, DoctrineSubstitutionRuleInline, DoctrineQuantityToleranceInline)
+    inlines = (
+        DoctrineItemRuleInline,
+        DoctrineSubstitutionRuleInline,
+        DoctrineQuantityToleranceInline,
+    )
 
     def has_view_permission(self, request, obj=None):
         return request.user.has_perm("aasubsidy.subsidy_admin")
@@ -109,7 +125,15 @@ class DoctrineMatchProfileAdmin(SubsidyAdminMixin, admin.ModelAdmin):
 
 @admin.register(DoctrineItemRule)
 class DoctrineItemRuleAdmin(SubsidyAdminMixin, admin.ModelAdmin):
-    list_display = ("profile", "eve_type", "rule_kind", "quantity_mode", "expected_quantity", "category", "sort_order")
+    list_display = (
+        "profile",
+        "eve_type",
+        "rule_kind",
+        "quantity_mode",
+        "expected_quantity",
+        "category",
+        "sort_order",
+    )
     list_filter = ("rule_kind", "quantity_mode", "category")
     search_fields = ("profile__fitting__name", "eve_type__name")
     raw_id_fields = ("profile", "eve_type")
@@ -129,9 +153,21 @@ class DoctrineItemRuleAdmin(SubsidyAdminMixin, admin.ModelAdmin):
 
 @admin.register(DoctrineSubstitutionRule)
 class DoctrineSubstitutionRuleAdmin(SubsidyAdminMixin, admin.ModelAdmin):
-    list_display = ("profile", "expected_type", "allowed_type", "rule_type", "penalty_points", "same_slot_only", "same_group_only")
+    list_display = (
+        "profile",
+        "expected_type",
+        "allowed_type",
+        "rule_type",
+        "penalty_points",
+        "same_slot_only",
+        "same_group_only",
+    )
     list_filter = ("rule_type", "same_slot_only", "same_group_only")
-    search_fields = ("profile__fitting__name", "expected_type__name", "allowed_type__name")
+    search_fields = (
+        "profile__fitting__name",
+        "expected_type__name",
+        "allowed_type__name",
+    )
     raw_id_fields = ("profile", "expected_type", "allowed_type")
 
     def has_view_permission(self, request, obj=None):
@@ -149,7 +185,14 @@ class DoctrineSubstitutionRuleAdmin(SubsidyAdminMixin, admin.ModelAdmin):
 
 @admin.register(DoctrineQuantityTolerance)
 class DoctrineQuantityToleranceAdmin(SubsidyAdminMixin, admin.ModelAdmin):
-    list_display = ("profile", "eve_type", "mode", "lower_bound", "upper_bound", "penalty_points")
+    list_display = (
+        "profile",
+        "eve_type",
+        "mode",
+        "lower_bound",
+        "upper_bound",
+        "penalty_points",
+    )
     list_filter = ("mode",)
     search_fields = ("profile__fitting__name", "eve_type__name")
     raw_id_fields = ("profile", "eve_type")
@@ -169,7 +212,14 @@ class DoctrineQuantityToleranceAdmin(SubsidyAdminMixin, admin.ModelAdmin):
 
 @admin.register(DoctrineMatchResult)
 class DoctrineMatchResultAdmin(SubsidyAdminMixin, admin.ModelAdmin):
-    list_display = ("contract", "matched_fitting", "match_source", "match_status", "score", "updated_at")
+    list_display = (
+        "contract",
+        "matched_fitting",
+        "match_source",
+        "match_status",
+        "score",
+        "updated_at",
+    )
     list_filter = ("match_source", "match_status", "updated_at")
     search_fields = ("contract__contract_id", "matched_fitting__name")
     raw_id_fields = ("contract", "matched_fitting")
@@ -190,7 +240,14 @@ class DoctrineMatchResultAdmin(SubsidyAdminMixin, admin.ModelAdmin):
 
 @admin.register(DoctrineContractDecision)
 class DoctrineContractDecisionAdmin(SubsidyAdminMixin, admin.ModelAdmin):
-    list_display = ("contract", "fitting", "decision", "summary", "created_by", "created_at")
+    list_display = (
+        "contract",
+        "fitting",
+        "decision",
+        "summary",
+        "created_by",
+        "created_at",
+    )
     list_filter = ("decision", "created_at")
     search_fields = ("contract__contract_id", "fitting__name", "summary")
     raw_id_fields = ("contract", "fitting", "created_by")

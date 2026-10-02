@@ -5,7 +5,9 @@ def claim_clearance_completed(quantity: int | None) -> bool:
     return int(quantity or 0) > 0
 
 
-def plan_claim_clearance(existing_clearance_quantity: int | None, claim_quantity: int | None) -> dict[str, object]:
+def plan_claim_clearance(
+    existing_clearance_quantity: int | None, claim_quantity: int | None
+) -> dict[str, object]:
     if claim_clearance_completed(existing_clearance_quantity):
         return {
             "status": "already_cleared",

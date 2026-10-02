@@ -1,9 +1,10 @@
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
-from django.contrib import messages
-from decimal import Decimal, InvalidOperation
 
 from aasubsidy.models import SubsidyConfig
 
@@ -23,8 +24,12 @@ class SubsidySettingsAdminView(PermissionRequiredMixin, View):
         m3_raw = request.POST.get("cost_per_m3") or "250"
         incr_raw = request.POST.get("rounding_increment") or "250000"
         corp_id_raw = request.POST.get("corporation_id") or "1"
-        ignore_zero_isk_contracts = request.POST.get("ignore_zero_isk_contracts") == "on"
-        ignored_contract_title_patterns = (request.POST.get("ignored_contract_title_patterns") or "").strip()
+        ignore_zero_isk_contracts = (
+            request.POST.get("ignore_zero_isk_contracts") == "on"
+        )
+        ignored_contract_title_patterns = (
+            request.POST.get("ignored_contract_title_patterns") or ""
+        ).strip()
         close_match_threshold_raw = request.POST.get("close_match_threshold") or "70.00"
         show_close_matches = request.POST.get("show_close_matches") == "on"
         try:
@@ -52,5 +57,7 @@ class SubsidySettingsAdminView(PermissionRequiredMixin, View):
             )
             messages.success(request, "Subsidy settings saved.")
         except (InvalidOperation, ValueError):
-            messages.error(request, "Invalid values provided. Please review and try again.")
+            messages.error(
+                request, "Invalid values provided. Please review and try again."
+            )
         return redirect(reverse("aasubsidy:subsidy_settings"))

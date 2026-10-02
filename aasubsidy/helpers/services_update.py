@@ -1,8 +1,8 @@
 import requests
+from allianceauth.services.hooks import get_extension_logger
 from celery import shared_task
 from django.conf import settings
 from django.db import Error
-from allianceauth.services.hooks import get_extension_logger
 
 from ..models import SubsidyItemPrice
 
@@ -14,7 +14,9 @@ except Exception:
     EveMarketPrice = None
 
 
-"""External pricing API helpers"""
+# External pricing API helpers
+
+
 def valid_janice_api_key() -> bool:
     try:
         c = requests.get(
@@ -35,6 +37,7 @@ def valid_janice_api_key() -> bool:
     except Exception as e:
         logger.warning("Janice API check failed: %s", e)
         return False
+
 
 def _update_price_bulk(type_ids: list[int]) -> dict:
     api_key = getattr(settings, "SUBSIDY_JANICE_API_KEY", "") or ""
@@ -58,8 +61,16 @@ def _update_price_bulk(type_ids: list[int]) -> dict:
                 try:
                     eid = str(item["itemType"]["eid"])
                     output[eid] = {
-                        "buy": {"percentile": str(item["top5AveragePrices"]["buyPrice5DayMedian"])},
-                        "sell": {"percentile": str(item["top5AveragePrices"]["sellPrice5DayMedian"])},
+                        "buy": {
+                            "percentile": str(
+                                item["top5AveragePrices"]["buyPrice5DayMedian"]
+                            )
+                        },
+                        "sell": {
+                            "percentile": str(
+                                item["top5AveragePrices"]["sellPrice5DayMedian"]
+                            )
+                        },
                     }
                 except Exception:
                     continue
@@ -67,7 +78,10 @@ def _update_price_bulk(type_ids: list[int]) -> dict:
         except Exception as e:
             logger.warning("Janice request failed, falling back to Fuzzworks: %s", e)
 
-"""Scheduled updates"""
+
+# Scheduled updates
+
+
 @shared_task
 def update_all_prices() -> dict:
     type_ids: list[int] = []
@@ -101,7 +115,9 @@ def update_all_prices() -> dict:
             except Exception:
                 sell = 0.0
         else:
-            missing_items.append(getattr(price.eve_type, "name", str(price.eve_type_id)))
+            missing_items.append(
+                getattr(price.eve_type, "name", str(price.eve_type_id))
+            )
             buy, sell = 0.0, 0.0
 
         price.buy = buy
@@ -123,7 +139,9 @@ def ensure_prices_for_types(type_ids: list[int] | None = None) -> dict:
         logger.info("ensure_prices_for_types: no type_ids provided; skipping.")
         return {"created": 0, "skipped": 0}
     existing = set(
-        SubsidyItemPrice.objects.filter(eve_type_id__in=type_ids).values_list("eve_type_id", flat=True)
+        SubsidyItemPrice.objects.filter(eve_type_id__in=type_ids).values_list(
+            "eve_type_id", flat=True
+        )
     )
     to_create: list[SubsidyItemPrice] = []
     for tid in type_ids:

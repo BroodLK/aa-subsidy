@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand
-from django_celery_beat.models import PeriodicTask, IntervalSchedule, CrontabSchedule
+from django_celery_beat.models import CrontabSchedule, IntervalSchedule, PeriodicTask
 
 
 class Command(BaseCommand):
@@ -29,7 +29,9 @@ class Command(BaseCommand):
                 task="aasubsidy.tasks.sync_fitting_requests",
             ),
         )
-        self.stdout.write(self.style.SUCCESS("Scheduled sync_fitting_requests every minute"))
+        self.stdout.write(
+            self.style.SUCCESS("Scheduled sync_fitting_requests every minute")
+        )
 
         # 2. Sync contracts once an hour
         schedule_1hour, _ = IntervalSchedule.objects.get_or_create(
@@ -44,7 +46,9 @@ class Command(BaseCommand):
                 task="aasubsidy.tasks.import_corporate_contract_reviews",
             ),
         )
-        self.stdout.write(self.style.SUCCESS("Scheduled import_corporate_contract_reviews every hour"))
+        self.stdout.write(
+            self.style.SUCCESS("Scheduled import_corporate_contract_reviews every hour")
+        )
 
         # 3. Refresh prices once a week (e.g., Sunday at 01:00)
         schedule_weekly, _ = CrontabSchedule.objects.get_or_create(
@@ -62,7 +66,9 @@ class Command(BaseCommand):
                 task="aasubsidy.tasks.refresh_subsidy_item_prices",
             ),
         )
-        self.stdout.write(self.style.SUCCESS("Scheduled refresh_subsidy_item_prices weekly"))
+        self.stdout.write(
+            self.style.SUCCESS("Scheduled refresh_subsidy_item_prices weekly")
+        )
 
         # 4. Seed types into subsidy once a week (e.g., Sunday at 00:00)
         schedule_seed, _ = CrontabSchedule.objects.get_or_create(
@@ -80,4 +86,6 @@ class Command(BaseCommand):
                 task="aasubsidy.tasks.seed_all_types_into_subsidy",
             ),
         )
-        self.stdout.write(self.style.SUCCESS("Scheduled seed_all_types_into_subsidy weekly"))
+        self.stdout.write(
+            self.style.SUCCESS("Scheduled seed_all_types_into_subsidy weekly")
+        )

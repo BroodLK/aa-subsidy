@@ -1,15 +1,15 @@
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Iterable
 
 from allianceauth.eveonline.models import EveCharacter
-from eveuniverse.models import EveEntity
 from corptools.models import CorporateContract
+from eveuniverse.models import EveEntity
 
+from ..models import CorporateContractSubsidy, SubsidyConfig
+from ..tasks import _effective_corporation_id
 from .filters import apply_contract_exclusions
 from .matching import get_or_match_contracts
 from .pricing import get_active_pricing_config, get_fitting_pricing_map
-from ..models import CorporateContractSubsidy, SubsidyConfig
-from ..tasks import _effective_corporation_id
 
 
 def _bulk_display_issuer_names(entity_names: Iterable[str]) -> dict[str, str]:
@@ -34,7 +34,9 @@ def _bulk_display_issuer_names(entity_names: Iterable[str]) -> dict[str, str]:
             continue
         main_char = char.character_ownership.user.profile.main_character
         main_name = getattr(main_char, "character_name", None)
-        results[name] = f"{main_name} ({name})" if main_name and main_name != name else name
+        results[name] = (
+            f"{main_name} ({name})" if main_name and main_name != name else name
+        )
     return results
 
 
@@ -78,7 +80,9 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
     base_contracts = apply_contract_exclusions(base_contracts, cfg_model)
 
     contracts = list(
-        base_contracts.select_related("issuer_name", "start_location_name__system", "aasubsidy_meta")
+        base_contracts.select_related(
+            "issuer_name", "start_location_name__system", "aasubsidy_meta"
+        )
         .order_by("-date_issued")
         .values(
             "pk",
@@ -114,7 +118,11 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
     else:
         match_map = {}
     pricing_fit_ids = {
-        int(result.matched_fitting_id or (result.evidence or {}).get("selected_fit_id") or 0)
+        int(
+            result.matched_fitting_id
+            or (result.evidence or {}).get("selected_fit_id")
+            or 0
+        )
         for result in match_map.values()
         if result.matched_fitting_id or (result.evidence or {}).get("selected_fit_id")
     }
@@ -127,17 +135,21 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
         result = match_map.get(contract_pk)
 
         contract_price = float(contract["price"] or 0.0)
-        review_status = {1: "Approved", -1: "Rejected"}.get(contract["aasubsidy_meta__review_status"], "Pending")
+        review_status = {1: "Approved", -1: "Rejected"}.get(
+            contract["aasubsidy_meta__review_status"], "Pending"
+        )
 
         evidence = result.evidence if result else {}
-        candidate_summaries = evidence.get("candidates", [])
-        candidate_names = [candidate["fit_name"] for candidate in candidate_summaries[:3]]
         selected_fit_id = result.matched_fitting_id if result else None
         pricing_fit_id = selected_fit_id or evidence.get("selected_fit_id")
         pricing = evidence.get("pricing") or {}
         basis_val = float(pricing.get("basis_isk") or 0.0)
         suggested = float(pricing.get("suggested_subsidy") or 0.0)
-        if pricing_fit_id and (basis_val <= 0 or suggested <= 0) and pricing_fit_id in all_fittings_info:
+        if (
+            pricing_fit_id
+            and (basis_val <= 0 or suggested <= 0)
+            and pricing_fit_id in all_fittings_info
+        ):
             info = all_fittings_info[int(pricing_fit_id)]
             basis_val = float(info["basis_total"] or 0.0)
             suggested = float(info["suggested"] or 0.0)
@@ -151,7 +163,11 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
             if result and result.matched_fitting_name
             else evidence.get("selected_fit_name")
         )
-        if not selected_name and pricing_fit_id and int(pricing_fit_id) in all_fittings_info:
+        if (
+            not selected_name
+            and pricing_fit_id
+            and int(pricing_fit_id) in all_fittings_info
+        ):
             selected_name = all_fittings_info[int(pricing_fit_id)].get("name")
         selected_name = selected_name or "No Match"
 
@@ -166,29 +182,47 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
         if not result or selected_name == "No Match":
             doctrine_html = '<div class="text-muted">No Match</div>'
         elif is_manual_accept:
-            doctrine_html = f'<div class="text-success">Accepted once: {selected_name}</div>'
+            doctrine_html = (
+                f'<div class="text-success">Accepted once: {selected_name}</div>'
+            )
         elif is_ambiguous:
-            doctrine_html = f'<div class="text-warning">Ambiguous: {selected_name}</div>'
+            doctrine_html = (
+                f'<div class="text-warning">Ambiguous: {selected_name}</div>'
+            )
         elif result.match_status == "needs_review":
-            doctrine_html = f'<div class="text-warning">Needs review: {selected_name}</div>'
+            doctrine_html = (
+                f'<div class="text-warning">Needs review: {selected_name}</div>'
+            )
         elif score >= 100.0:
             # Perfect match - just show the name
-            doctrine_html = f'<div>{selected_name}</div>'
+            doctrine_html = f"<div>{selected_name}</div>"
         elif score >= close_match_threshold:
             # Close match - show as "Close match to X"
-            doctrine_html = f'<div class="text-warning">Close match to {selected_name}</div>'
+            doctrine_html = (
+                f'<div class="text-warning">Close match to {selected_name}</div>'
+            )
         else:
             # Lower score match - show with score
-            doctrine_html = f'<div class="text-warning">{selected_name} ({score:.0f}%)</div>'
+            doctrine_html = (
+                f'<div class="text-warning">{selected_name} ({score:.0f}%)</div>'
+            )
 
-        pct_jita = round((contract_price / basis_val) * 100, 2) if (basis_val > 0 and contract_price > 0) else 0.0
-        prefill_subsidy = float(contract["aasubsidy_meta__subsidy_amount"] or 0.0) or suggested
+        pct_jita = (
+            round((contract_price / basis_val) * 100, 2)
+            if (basis_val > 0 and contract_price > 0)
+            else 0.0
+        )
+        prefill_subsidy = (
+            float(contract["aasubsidy_meta__subsidy_amount"] or 0.0) or suggested
+        )
         station_val = (
             contract["start_location_name__location_name"]
             or contract["start_location_name__system__name"]
             or "Unknown"
         )
-        issuer_display = display_name_map.get(contract["issuer_name__name"], contract["issuer_name__name"])
+        issuer_display = display_name_map.get(
+            contract["issuer_name__name"], contract["issuer_name__name"]
+        )
 
         rows.append(
             {
@@ -204,13 +238,21 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
                 "review_status": review_status,
                 "subsidy_amount": prefill_subsidy,
                 "reason": contract["aasubsidy_meta__reason"] or "",
-                "status_num": 1 if review_status == "Approved" else (-1 if review_status == "Rejected" else 0),
+                "status_num": (
+                    1
+                    if review_status == "Approved"
+                    else (-1 if review_status == "Rejected" else 0)
+                ),
                 "paid": contract["aasubsidy_meta__paid"],
                 "basis_isk": round(basis_val, 2),
                 "suggested_subsidy": round(suggested, 2),
                 "match_score": float(result.score) if result else 0.0,
                 "match_source": source_label,
-                "match_status": result.match_status.replace("_", " ").title() if result else "Rejected",
+                "match_status": (
+                    result.match_status.replace("_", " ").title()
+                    if result
+                    else "Rejected"
+                ),
                 "warning_count": warning_count,
                 "hard_failure_count": hard_failure_count,
             }

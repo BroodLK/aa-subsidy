@@ -1,0 +1,8 @@
+[02/Oct/2026 14:35:50] INFO [allianceauth.eveonline.providers:181] ESI client will be loaded on-demand
+[02/Oct/2026 14:37:53] INFO [allianceauth.eveonline.providers:181] ESI client will be loaded on-demand
+[02/Oct/2026 15:30:57] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
+[02/Oct/2026 15:30:57] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
+[02/Oct/2026 15:36:32] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
+[02/Oct/2026 15:36:32] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
+[02/Oct/2026 15:36:44] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
+[02/Oct/2026 15:36:44] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list

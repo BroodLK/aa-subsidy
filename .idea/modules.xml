@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/aa-subsidy.iml" filepath="$PROJECT_DIR$/.idea/aa-subsidy.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/aasubsidy.iml" filepath="$PROJECT_DIR$/.idea/aasubsidy.iml" />
     </modules>
   </component>
 </project>

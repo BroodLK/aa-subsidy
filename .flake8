@@ -1,0 +1,5 @@
+[flake8]
+exclude = .git, *migrations*, .tox, dist, htmlcov, log, repro_*.py, trigger_*.py, inspect_*.py, check_*.py, test_logging.py
+max-line-length = 120
+select = C,E,F,W,B,B950
+ignore = E203, E231, E501, W503, W291, W293

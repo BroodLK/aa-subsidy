@@ -2,31 +2,37 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
-from typing import List
 
+from allianceauth.authentication.models import CharacterOwnership
+from allianceauth.eveonline.models import EveCharacter
+from corptools.models import CorporateContract, CorporateContractItem
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.db import transaction
+from django.db.models import Sum
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView
-from django.db.models import Sum
-
-from allianceauth.authentication.models import CharacterOwnership
-from allianceauth.eveonline.models import EveCharacter
-from corptools.models import CorporateContract, CorporateContractItem
 from fittings.models import Fitting
 
 from ..contracts.filters import apply_contract_exclusions
-from ..contracts.matching import get_or_match_contract, get_or_match_contracts, match_contract
+from ..contracts.matching import (
+    get_or_match_contract,
+    get_or_match_contracts,
+    match_contract,
+)
 from ..contracts.pricing import get_fitting_pricing_map
 from ..contracts.reviews import reviewer_table
-from ..contracts.summaries import claimed_multibuy_summary, doctrine_stock_summary, doctrine_insights
+from ..contracts.summaries import (
+    claimed_multibuy_summary,
+    doctrine_insights,
+    doctrine_stock_summary,
+)
 from ..models import (
     CorporateContractSubsidy,
     DoctrineContractDecision,
@@ -38,22 +44,27 @@ from ..models import (
     SubsidyConfig,
     UserTablePreference,
 )
-from ..tasks import _effective_corporation_id, _sync_single_corporate_contract_item_via_esi
+from ..tasks import (
+    _effective_corporation_id,
+    _sync_single_corporate_contract_item_via_esi,
+)
 from .payments import aggregate_payments_to_main, mark_all_unpaid_for_main_as_paid
 
 
-def _all_character_ids_for_user(user) -> List[int]:
+def _all_character_ids_for_user(user) -> list[int]:
     try:
         return list(
-            EveCharacter.objects.filter(
-                character_ownership__user=user
-            ).values_list("character_id", flat=True)
+            EveCharacter.objects.filter(character_ownership__user=user).values_list(
+                "character_id", flat=True
+            )
         )
     except Exception:
         return []
 
 
-def _main_name_for_issuer(issuer_eve_id: int | None, fallback_name: str, cache: dict[int, str]) -> str:
+def _main_name_for_issuer(
+    issuer_eve_id: int | None, fallback_name: str, cache: dict[int, str]
+) -> str:
     if not issuer_eve_id:
         return fallback_name
     if issuer_eve_id in cache:
@@ -155,11 +166,14 @@ def _build_stats_payload(contracts_qs, aggregate_to_main: bool = False):
 
     per_character_totals = {
         "contract_count": sum(r["contract_count"] for r in per_character),
-        "approved_contract_count": sum(r["approved_contract_count"] for r in per_character),
+        "approved_contract_count": sum(
+            r["approved_contract_count"] for r in per_character
+        ),
         "approved_total": sum(r["approved_total"] for r in per_character),
     }
     per_character_totals["avg_per_approved"] = (
-        per_character_totals["approved_total"] / per_character_totals["approved_contract_count"]
+        per_character_totals["approved_total"]
+        / per_character_totals["approved_contract_count"]
         if per_character_totals["approved_contract_count"] > 0
         else 0
     )
@@ -189,7 +203,8 @@ def _serialize_match_result(result, *, include_items: bool = False) -> dict:
     evidence = result.evidence or {}
     payload = {
         "selected_fit_id": result.matched_fitting_id or evidence.get("selected_fit_id"),
-        "selected_fit_name": result.matched_fitting_name or evidence.get("selected_fit_name"),
+        "selected_fit_name": result.matched_fitting_name
+        or evidence.get("selected_fit_name"),
         "match_source": result.match_source,
         "match_status": result.match_status,
         "score": float(result.score or 0),
@@ -207,13 +222,21 @@ def _serialize_match_result(result, *, include_items: bool = False) -> dict:
     return payload
 
 
-def _serialize_review_row(contract: CorporateContract, result, pricing_fallback: dict[int, dict[str, object]] | None = None) -> dict:
+def _serialize_review_row(
+    contract: CorporateContract,
+    result,
+    pricing_fallback: dict[int, dict[str, object]] | None = None,
+) -> dict:
     meta = getattr(contract, "aasubsidy_meta", None)
     evidence = (result.evidence or {}) if result else {}
     pricing = dict(evidence.get("pricing") or {})
     selected_fit_id = result.matched_fitting_id if result else None
     pricing_fit_id = selected_fit_id or evidence.get("selected_fit_id")
-    if pricing_fit_id and pricing_fallback and (not pricing.get("basis_isk") and not pricing.get("suggested_subsidy")):
+    if (
+        pricing_fit_id
+        and pricing_fallback
+        and (not pricing.get("basis_isk") and not pricing.get("suggested_subsidy"))
+    ):
         fit_info = pricing_fallback.get(int(pricing_fit_id))
         if fit_info:
             pricing = {
@@ -228,22 +251,32 @@ def _serialize_review_row(contract: CorporateContract, result, pricing_fallback:
     stored_subsidy_amount = float(getattr(meta, "subsidy_amount", 0) or 0)
     subsidy_amount = stored_subsidy_amount or suggested_subsidy
     price_listed = float(getattr(contract, "price", 0) or 0)
-    pct_jita = round((price_listed / basis_isk) * 100, 2) if basis_isk > 0 and price_listed > 0 else 0.0
-    review_status = {1: "Approved", -1: "Rejected"}.get(getattr(meta, "review_status", 0), "Pending")
+    pct_jita = (
+        round((price_listed / basis_isk) * 100, 2)
+        if basis_isk > 0 and price_listed > 0
+        else 0.0
+    )
+    review_status = {1: "Approved", -1: "Rejected"}.get(
+        getattr(meta, "review_status", 0), "Pending"
+    )
 
-    payload = _serialize_match_result(result) if result else {
-        "selected_fit_id": None,
-        "selected_fit_name": "No Match",
-        "match_source": "auto",
-        "match_status": "no_match",
-        "score": 0.0,
-        "warning_count": 0,
-        "hard_failure_count": 0,
-        "warnings": [],
-        "hard_failures": [],
-        "candidates": [],
-        "pricing": pricing,
-    }
+    payload = (
+        _serialize_match_result(result)
+        if result
+        else {
+            "selected_fit_id": None,
+            "selected_fit_name": "No Match",
+            "match_source": "auto",
+            "match_status": "no_match",
+            "score": 0.0,
+            "warning_count": 0,
+            "hard_failure_count": 0,
+            "warnings": [],
+            "hard_failures": [],
+            "candidates": [],
+            "pricing": pricing,
+        }
+    )
     if (
         pricing_fit_id
         and pricing_fallback
@@ -272,6 +305,7 @@ def _serialize_review_row(contract: CorporateContract, result, pricing_fallback:
     )
     return payload
 
+
 @method_decorator(csrf_exempt, name="dispatch")
 class DeleteClaimView(PermissionRequiredMixin, View):
     permission_required = "aasubsidy.basic_access"
@@ -279,6 +313,7 @@ class DeleteClaimView(PermissionRequiredMixin, View):
     def post(self, request):
         try:
             import json
+
             data = json.loads(request.body.decode("utf-8") or "{}")
         except Exception:
             return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
@@ -293,11 +328,17 @@ class DeleteClaimView(PermissionRequiredMixin, View):
 
         target_user = request.user
         request_user_id = data.get("user_id")
-        if request_user_id and (request.user.is_superuser or request.user.has_perm("aasubsidy.subsidy_admin")):
+        if request_user_id and (
+            request.user.is_superuser
+            or request.user.has_perm("aasubsidy.subsidy_admin")
+        ):
             from django.contrib.auth.models import User
+
             target_user = get_object_or_404(User, pk=request_user_id)
 
-        deleted, _ = FittingClaim.objects.filter(fitting_id=fit_id, user=target_user).delete()
+        deleted, _ = FittingClaim.objects.filter(
+            fitting_id=fit_id, user=target_user
+        ).delete()
 
         if deleted:
             if target_user == request.user:
@@ -333,11 +374,17 @@ class MainView(PermissionRequiredMixin, TemplateView):
         start = end - timedelta(days=3000)
 
         systems = doctrine_stock_summary(
-            start, end, request_user_id=self.request.user.id if self.request.user.is_authenticated else None
+            start,
+            end,
+            request_user_id=(
+                self.request.user.id if self.request.user.is_authenticated else None
+            ),
         )
-        
+
         ctx["systems"] = systems
-        ctx["is_admin"] = self.request.user.is_superuser or self.request.user.has_perm("aasubsidy.subsidy_admin")
+        ctx["is_admin"] = self.request.user.is_superuser or self.request.user.has_perm(
+            "aasubsidy.subsidy_admin"
+        )
         ctx["overall_totals"] = {
             "requested": sum(s["totals"]["requested"] for s in systems),
             "available": sum(s["totals"]["available"] for s in systems),
@@ -371,9 +418,8 @@ class UserStatsView(LoginRequiredMixin, PermissionRequiredMixin, TemplateView):
         char_eve_ids = _all_character_ids_for_user(self.request.user)
         cfg = SubsidyConfig.active()
         contracts_qs = (
-            _contract_queryset_for_corporation(cfg.corporation_id).filter(
-                issuer_name__eve_id__in=char_eve_ids
-            )
+            _contract_queryset_for_corporation(cfg.corporation_id)
+            .filter(issuer_name__eve_id__in=char_eve_ids)
             .select_related("issuer_name", "start_location_name", "aasubsidy_meta")
             .order_by("-date_issued")
         )
@@ -418,6 +464,7 @@ class SaveClaimView(PermissionRequiredMixin, View):
     def post(self, request):
         try:
             import json
+
             data = json.loads(request.body.decode("utf-8") or "{}")
         except Exception:
             return JsonResponse({"ok": False, "error": "invalid_json"}, status=400)
@@ -484,11 +531,17 @@ class ReviewSummariesView(PermissionRequiredMixin, View):
     permission_required = "aasubsidy.review_subsidy"
 
     def get(self, request):
-        raw_ids = (request.GET.get("ids") or request.GET.get("contract_ids") or "").strip()
+        raw_ids = (
+            request.GET.get("ids") or request.GET.get("contract_ids") or ""
+        ).strip()
         try:
-            public_contract_ids = [int(value) for value in raw_ids.split(",") if value.strip()]
+            public_contract_ids = [
+                int(value) for value in raw_ids.split(",") if value.strip()
+            ]
         except ValueError:
-            return JsonResponse({"ok": False, "error": "invalid_contract_ids"}, status=400)
+            return JsonResponse(
+                {"ok": False, "error": "invalid_contract_ids"}, status=400
+            )
 
         if not public_contract_ids:
             return JsonResponse({"ok": True, "rows": []})
@@ -499,8 +552,9 @@ class ReviewSummariesView(PermissionRequiredMixin, View):
         )
 
         contracts = list(
-            contracts_query.select_related("aasubsidy_meta__forced_fitting")
-            .order_by("-date_issued")
+            contracts_query.select_related("aasubsidy_meta__forced_fitting").order_by(
+                "-date_issued"
+            )
         )
 
         # Missing or stale match rows are calculated and persisted here. Current
@@ -509,14 +563,21 @@ class ReviewSummariesView(PermissionRequiredMixin, View):
         results = get_or_match_contracts(contract_pks, persist=True, refresh=False)
 
         pricing_fit_ids = {
-            int(result.matched_fitting_id or (result.evidence or {}).get("selected_fit_id") or 0)
+            int(
+                result.matched_fitting_id
+                or (result.evidence or {}).get("selected_fit_id")
+                or 0
+            )
             for result in results.values()
-            if result.matched_fitting_id or (result.evidence or {}).get("selected_fit_id")
+            if result.matched_fitting_id
+            or (result.evidence or {}).get("selected_fit_id")
         }
         pricing_fallback = get_fitting_pricing_map(pricing_fit_ids)
 
         rows = [
-            _serialize_review_row(contract, results.get(int(contract.pk)), pricing_fallback)
+            _serialize_review_row(
+                contract, results.get(int(contract.pk)), pricing_fallback
+            )
             for contract in contracts
         ]
 
@@ -532,7 +593,8 @@ class ApproveView(PermissionRequiredMixin, View):
         cfg = SubsidyConfig.active()
         try:
             cc = (
-                _contract_queryset_for_corporation(cfg.corporation_id).select_for_update()
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_for_update()
                 .only("id", "contract_id")
                 .get(contract_id=contract_id)
             )
@@ -545,9 +607,7 @@ class ApproveView(PermissionRequiredMixin, View):
         )
 
         reason = (
-            request.POST.get("comment")
-            or request.POST.get("reason")
-            or meta.reason
+            request.POST.get("comment") or request.POST.get("reason") or meta.reason
         )
 
         subsidy_raw = request.POST.get("subsidy_amount")
@@ -583,7 +643,8 @@ class DenyView(PermissionRequiredMixin, View):
         cfg = SubsidyConfig.active()
         try:
             cc = (
-                _contract_queryset_for_corporation(cfg.corporation_id).select_for_update()
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_for_update()
                 .only("id", "contract_id")
                 .get(contract_id=contract_id)
             )
@@ -595,11 +656,11 @@ class DenyView(PermissionRequiredMixin, View):
             contract_id=cc.pk
         )
 
-        reason = (request.POST.get("comment") or request.POST.get("reason") or "").strip()
+        reason = (
+            request.POST.get("comment") or request.POST.get("reason") or ""
+        ).strip()
         if not reason:
-            return JsonResponse(
-                {"ok": False, "error": "reason_required"}, status=400
-            )
+            return JsonResponse({"ok": False, "error": "reason_required"}, status=400)
 
         subsidy_raw = request.POST.get("subsidy_amount")
         if subsidy_raw is not None:
@@ -696,9 +757,7 @@ class MarkPaidView(PermissionRequiredMixin, View):
         name = (request.POST.get("character") or "").strip()
         if not name:
             messages.error(request, "Missing character name.")
-            return JsonResponse(
-                {"ok": False, "error": "missing_character"}, status=400
-            )
+            return JsonResponse({"ok": False, "error": "missing_character"}, status=400)
 
         count = mark_all_unpaid_for_main_as_paid(name)
 
@@ -707,9 +766,7 @@ class MarkPaidView(PermissionRequiredMixin, View):
                 request, f"Marked {count} approved subsidies as paid for {name}."
             )
         else:
-            messages.info(
-                request, f"No unpaid approved subsidies found for {name}."
-            )
+            messages.info(request, f"No unpaid approved subsidies found for {name}.")
 
         return JsonResponse({"ok": True, "updated": count})
 
@@ -723,13 +780,18 @@ class ForceFitView(PermissionRequiredMixin, View):
         fit_id_raw = request.POST.get("fit_id", "").strip()
         cfg = SubsidyConfig.active()
         try:
-            cc = _contract_queryset_for_corporation(cfg.corporation_id).select_for_update().only(
-                "id", "contract_id"
-            ).get(contract_id=contract_id)
+            cc = (
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_for_update()
+                .only("id", "contract_id")
+                .get(contract_id=contract_id)
+            )
         except CorporateContract.DoesNotExist:
             return JsonResponse({"ok": False, "error": "not_found"}, status=404)
 
-        meta, _ = CorporateContractSubsidy.objects.select_for_update().get_or_create(contract_id=cc.pk)
+        meta, _ = CorporateContractSubsidy.objects.select_for_update().get_or_create(
+            contract_id=cc.pk
+        )
 
         forced_fit_id = None
         if not fit_id_raw or fit_id_raw == "__clear__":
@@ -769,15 +831,19 @@ class MatchPreviewView(PermissionRequiredMixin, View):
     def get(self, request, contract_id: int):
         cfg = SubsidyConfig.active()
         try:
-            cc = _contract_queryset_for_corporation(cfg.corporation_id).only(
-                "id", "contract_id"
-            ).get(contract_id=contract_id)
+            cc = (
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .only("id", "contract_id")
+                .get(contract_id=contract_id)
+            )
         except CorporateContract.DoesNotExist:
             return JsonResponse({"ok": False, "error": "not_found"}, status=404)
 
         # IMPORTANT: Use refresh=True to re-evaluate matching on detail view
         result = get_or_match_contract(cc.pk, persist=True, refresh=True)
-        return JsonResponse({"ok": True, "match": _serialize_match_result(result, include_items=True)})
+        return JsonResponse(
+            {"ok": True, "match": _serialize_match_result(result, include_items=True)}
+        )
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -788,23 +854,36 @@ class AcceptOnceView(PermissionRequiredMixin, View):
     def post(self, request, contract_id: int):
         cfg = SubsidyConfig.active()
         try:
-            cc = _contract_queryset_for_corporation(cfg.corporation_id).select_for_update().only(
-                "id", "contract_id"
-            ).get(contract_id=contract_id)
+            cc = (
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_for_update()
+                .only("id", "contract_id")
+                .get(contract_id=contract_id)
+            )
         except CorporateContract.DoesNotExist:
             return JsonResponse({"ok": False, "error": "not_found"}, status=404)
 
-        meta, _ = CorporateContractSubsidy.objects.select_for_update().get_or_create(contract_id=cc.pk)
+        meta, _ = CorporateContractSubsidy.objects.select_for_update().get_or_create(
+            contract_id=cc.pk
+        )
         fit_id_raw = (request.POST.get("fit_id") or "").strip()
-        fit_id = int(fit_id_raw) if fit_id_raw.isdigit() else getattr(meta, "forced_fitting_id", None)
+        fit_id = (
+            int(fit_id_raw)
+            if fit_id_raw.isdigit()
+            else getattr(meta, "forced_fitting_id", None)
+        )
         if not fit_id:
             preview = get_or_match_contract(cc.pk, persist=True, refresh=True)
-            fit_id = preview.matched_fitting_id or preview.evidence.get("selected_fit_id")
+            fit_id = preview.matched_fitting_id or preview.evidence.get(
+                "selected_fit_id"
+            )
         if not fit_id:
             return JsonResponse({"ok": False, "error": "fit_required"}, status=400)
 
         fit = get_object_or_404(Fitting, pk=fit_id)
-        summary = (request.POST.get("summary") or request.POST.get("reason") or "").strip()
+        summary = (
+            request.POST.get("summary") or request.POST.get("reason") or ""
+        ).strip()
 
         DoctrineContractDecision.objects.create(
             contract_id=cc.pk,
@@ -827,17 +906,24 @@ class UndoAcceptOnceView(PermissionRequiredMixin, View):
     def post(self, request, contract_id: int):
         cfg = SubsidyConfig.active()
         try:
-            cc = _contract_queryset_for_corporation(cfg.corporation_id).select_for_update().only(
-                "id", "contract_id"
-            ).get(contract_id=contract_id)
+            cc = (
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_for_update()
+                .only("id", "contract_id")
+                .get(contract_id=contract_id)
+            )
         except CorporateContract.DoesNotExist:
             return JsonResponse({"ok": False, "error": "not_found"}, status=404)
 
         # Delete the most recent accept_once decision
-        deleted_count, _ = DoctrineContractDecision.objects.filter(
-            contract_id=cc.pk,
-            decision=DoctrineContractDecision.DECISION_ACCEPT_ONCE,
-        ).order_by("-created_at", "-id")[:1].delete()
+        deleted_count, _ = (
+            DoctrineContractDecision.objects.filter(
+                contract_id=cc.pk,
+                decision=DoctrineContractDecision.DECISION_ACCEPT_ONCE,
+            )
+            .order_by("-created_at", "-id")[:1]
+            .delete()
+        )
 
         if deleted_count == 0:
             return JsonResponse({"ok": False, "error": "no_decision_found"}, status=404)
@@ -855,9 +941,12 @@ class CreateRuleView(PermissionRequiredMixin, View):
     def post(self, request, contract_id: int):
         cfg = SubsidyConfig.active()
         try:
-            cc = _contract_queryset_for_corporation(cfg.corporation_id).select_for_update().only(
-                "id", "contract_id"
-            ).get(contract_id=contract_id)
+            cc = (
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_for_update()
+                .only("id", "contract_id")
+                .get(contract_id=contract_id)
+            )
         except CorporateContract.DoesNotExist:
             return JsonResponse({"ok": False, "error": "not_found"}, status=404)
 
@@ -893,7 +982,9 @@ class CreateRuleView(PermissionRequiredMixin, View):
 
         if action == "optional_item":
             if not expected_type_id:
-                return JsonResponse({"ok": False, "error": "expected_type_required"}, status=400)
+                return JsonResponse(
+                    {"ok": False, "error": "expected_type_required"}, status=400
+                )
             rule, _ = DoctrineItemRule.objects.get_or_create(
                 profile=profile,
                 eve_type_id=expected_type_id,
@@ -912,7 +1003,9 @@ class CreateRuleView(PermissionRequiredMixin, View):
             rule.save(update_fields=["rule_kind", "expected_quantity", "category"])
         elif action == "specific_substitute":
             if not expected_type_id or not actual_type_id:
-                return JsonResponse({"ok": False, "error": "substitute_types_required"}, status=400)
+                return JsonResponse(
+                    {"ok": False, "error": "substitute_types_required"}, status=400
+                )
             rule, _ = DoctrineSubstitutionRule.objects.get_or_create(
                 profile=profile,
                 expected_type_id=expected_type_id,
@@ -927,7 +1020,9 @@ class CreateRuleView(PermissionRequiredMixin, View):
             rule.save(update_fields=["rule_type", "penalty_points"])
         elif action == "quantity_tolerance":
             if not expected_type_id or expected_qty <= 0:
-                return JsonResponse({"ok": False, "error": "quantity_context_required"}, status=400)
+                return JsonResponse(
+                    {"ok": False, "error": "quantity_context_required"}, status=400
+                )
             diff = actual_qty - expected_qty
             mode = DoctrineQuantityTolerance.MODE_ABSOLUTE
             lower_bound = diff if diff < 0 else 0
@@ -965,7 +1060,9 @@ class CreateRuleView(PermissionRequiredMixin, View):
                 },
             )
         else:
-            return JsonResponse({"ok": False, "error": "unsupported_action"}, status=400)
+            return JsonResponse(
+                {"ok": False, "error": "unsupported_action"}, status=400
+            )
 
         DoctrineContractDecision.objects.create(
             contract_id=cc.pk,
@@ -985,10 +1082,14 @@ class ContractItemsView(PermissionRequiredMixin, View):
     def get(self, request, contract_id: int):
         cfg = SubsidyConfig.active()
         try:
-            cc = _contract_queryset_for_corporation(cfg.corporation_id).select_related(
-                "aasubsidy_meta__forced_fitting",
-                "corporation__corporation",
-            ).get(contract_id=contract_id)
+            cc = (
+                _contract_queryset_for_corporation(cfg.corporation_id)
+                .select_related(
+                    "aasubsidy_meta__forced_fitting",
+                    "corporation__corporation",
+                )
+                .get(contract_id=contract_id)
+            )
         except CorporateContract.DoesNotExist:
             return JsonResponse({"ok": False, "error": "not_found"}, status=404)
 
@@ -1045,8 +1146,12 @@ class ContractItemsView(PermissionRequiredMixin, View):
                     "name": item["type_name__name"] or str(item["type_name_id"]),
                     "type_id": int(item["type_name_id"]),
                     "qty": int(item["total_qty"] or 0),
-                    "included_qty": int(item["total_qty"] or 0) if item["is_included"] else 0,
-                    "excluded_qty": int(item["total_qty"] or 0) if not item["is_included"] else 0,
+                    "included_qty": (
+                        int(item["total_qty"] or 0) if item["is_included"] else 0
+                    ),
+                    "excluded_qty": (
+                        int(item["total_qty"] or 0) if not item["is_included"] else 0
+                    ),
                     "is_included": item["is_included"],
                     "status": "ok",
                     "reason": "",
@@ -1056,10 +1161,13 @@ class ContractItemsView(PermissionRequiredMixin, View):
             ]
 
         analysis["can_accept_once"] = bool(
-            analysis.get("selected_fit_id") and analysis.get("match_status") != "matched"
+            analysis.get("selected_fit_id")
+            and analysis.get("match_status") != "matched"
         )
 
         # Check if we can undo an accept_once decision
-        analysis["can_undo_accept_once"] = analysis.get("match_source") == "manual_accept"
+        analysis["can_undo_accept_once"] = (
+            analysis.get("match_source") == "manual_accept"
+        )
 
         return JsonResponse({"ok": True, "items": items, "analysis": analysis})

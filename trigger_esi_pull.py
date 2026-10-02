@@ -1,9 +1,10 @@
 #!/usr/bin/env python
 import os
+
 import django
 
 # Set up Django environment
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'testauth.settings.local')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "testauth.settings.local")
 django.setup()
 
 # Now import and run the task

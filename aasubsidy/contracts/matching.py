@@ -3,10 +3,10 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Iterable
-
+from typing import Any
 
 MAX_SCORE = Decimal("100.00")
 ZERO = Decimal("0.00")
@@ -97,7 +97,9 @@ class FittingDefinition:
     profile: MatchProfileData
     item_rules: list[ItemRuleData]
     substitutions: list[SubstitutionRuleData] = field(default_factory=list)
-    quantity_tolerances: dict[int, list[QuantityToleranceData]] = field(default_factory=dict)
+    quantity_tolerances: dict[int, list[QuantityToleranceData]] = field(
+        default_factory=dict
+    )
     type_info: dict[int, TypeInfo] = field(default_factory=dict)
 
 
@@ -251,7 +253,11 @@ def _has_matching_action(
 ) -> bool:
     for action in actions:
         if isinstance(action, str):
-            if action == action_name and expected_type_id is None and actual_type_id is None:
+            if (
+                action == action_name
+                and expected_type_id is None
+                and actual_type_id is None
+            ):
                 return True
             continue
         if (
@@ -274,7 +280,9 @@ def _maybe_add_substitution_suggestions(
 
     for row in item_rows:
         expected_type_id = int(row.get("expected_type_id") or 0) or None
-        actual_type_id = int(row.get("actual_type_id") or row.get("type_id") or 0) or None
+        actual_type_id = (
+            int(row.get("actual_type_id") or row.get("type_id") or 0) or None
+        )
         actual_qty = int(row.get("qty") or 0)
         expected_qty = int(row.get("expected_qty") or 0)
 
@@ -285,27 +293,43 @@ def _maybe_add_substitution_suggestions(
 
     for missing_row in missing_rows:
         expected_type_id = int(missing_row.get("expected_type_id") or 0) or None
-        missing_qty = max(int(missing_row.get("expected_qty") or 0) - int(missing_row.get("qty") or 0), 0)
+        missing_qty = max(
+            int(missing_row.get("expected_qty") or 0)
+            - int(missing_row.get("qty") or 0),
+            0,
+        )
         if not expected_type_id or missing_qty <= 0:
             continue
         expected_info = fitting.type_info.get(
             expected_type_id,
-            TypeInfo(type_id=expected_type_id, name=str(missing_row.get("name") or expected_type_id)),
+            TypeInfo(
+                type_id=expected_type_id,
+                name=str(missing_row.get("name") or expected_type_id),
+            ),
         )
 
         candidates: list[tuple[int, int, int, dict[str, Any]]] = []
 
         for extra_row in extra_rows:
-            actual_type_id = int(extra_row.get("actual_type_id") or extra_row.get("type_id") or 0) or None
+            actual_type_id = (
+                int(extra_row.get("actual_type_id") or extra_row.get("type_id") or 0)
+                or None
+            )
             actual_qty = int(extra_row.get("qty") or 0)
             if not actual_type_id or actual_qty != missing_qty:
                 continue
-            actual_info = _type_info_from_contract_item(contract_items.get(actual_type_id))
+            actual_info = _type_info_from_contract_item(
+                contract_items.get(actual_type_id)
+            )
             if actual_info is None:
                 continue
 
             meta_rank = 0
-            if expected_info.group_id and actual_info.group_id and expected_info.group_id == actual_info.group_id:
+            if (
+                expected_info.group_id
+                and actual_info.group_id
+                and expected_info.group_id == actual_info.group_id
+            ):
                 meta_rank = 3
             elif (
                 expected_info.market_group_id
@@ -313,12 +337,16 @@ def _maybe_add_substitution_suggestions(
                 and expected_info.market_group_id == actual_info.market_group_id
             ):
                 meta_rank = 2
-            elif _is_drone_substitution_candidate(expected=expected_info, actual=actual_info):
+            elif _is_drone_substitution_candidate(
+                expected=expected_info, actual=actual_info
+            ):
                 meta_rank = 1
             if meta_rank <= 0:
                 continue
 
-            overlap = _token_overlap_count(missing_row.get("name"), extra_row.get("name"))
+            overlap = _token_overlap_count(
+                missing_row.get("name"), extra_row.get("name")
+            )
             candidates.append((meta_rank, overlap, actual_type_id, extra_row))
 
         if not candidates:
@@ -331,7 +359,12 @@ def _maybe_add_substitution_suggestions(
             if (top_meta_rank, top_overlap) == (next_meta_rank, next_overlap):
                 continue
 
-        actual_type_id = int(top_extra_row.get("actual_type_id") or top_extra_row.get("type_id") or 0) or None
+        actual_type_id = (
+            int(
+                top_extra_row.get("actual_type_id") or top_extra_row.get("type_id") or 0
+            )
+            or None
+        )
         if not actual_type_id:
             continue
 
@@ -379,7 +412,11 @@ def _substitution_matches(
     if rule.rule_type == "specific":
         return rule.allowed_type_id == actual.type_id
     if rule.rule_type == "group":
-        return bool(expected.group_id and actual.group_id and expected.group_id == actual.group_id)
+        return bool(
+            expected.group_id
+            and actual.group_id
+            and expected.group_id == actual.group_id
+        )
     if rule.rule_type == "market_group":
         return bool(
             expected.market_group_id
@@ -387,11 +424,17 @@ def _substitution_matches(
             and expected.market_group_id == actual.market_group_id
         )
     if rule.rule_type == "meta_family":
-        if not (expected.group_id and actual.group_id and expected.group_id == actual.group_id):
+        if not (
+            expected.group_id
+            and actual.group_id
+            and expected.group_id == actual.group_id
+        ):
             return False
         if expected.meta_level is None or actual.meta_level is None:
             return False
-        return abs(actual.meta_level - expected.meta_level) <= max(rule.max_meta_level_delta, 0)
+        return abs(actual.meta_level - expected.meta_level) <= max(
+            rule.max_meta_level_delta, 0
+        )
     return False
 
 
@@ -415,7 +458,12 @@ def _implicit_substitution_penalty(
         ):
             return Decimal("5.00")
     if profile.allow_faction_variants:
-        if expected.group_id and actual.group_id and expected.group_id == actual.group_id and actual.faction:
+        if (
+            expected.group_id
+            and actual.group_id
+            and expected.group_id == actual.group_id
+            and actual.faction
+        ):
             return Decimal("4.00")
     return None
 
@@ -436,7 +484,11 @@ def _match_tolerance(
             matched = tolerance.lower_bound <= diff <= tolerance.upper_bound
         elif tolerance.mode == "percent" and preferred_qty > 0:
             pct_diff = Decimal(diff) * Decimal("100") / Decimal(preferred_qty)
-            matched = Decimal(str(tolerance.lower_bound)) <= pct_diff <= Decimal(str(tolerance.upper_bound))
+            matched = (
+                Decimal(str(tolerance.lower_bound))
+                <= pct_diff
+                <= Decimal(str(tolerance.upper_bound))
+            )
         elif tolerance.mode == "missing_only" and diff < 0:
             missing = abs(diff)
             matched = tolerance.lower_bound <= missing <= tolerance.upper_bound
@@ -489,8 +541,14 @@ def _is_consumable_market_group(market_group_id: int | None) -> bool:
 
             # Get parent market group
             try:
-                market_group = ItemMarketGroup.objects.only('parent_group_id').get(pk=current_id)
-                current_id = market_group.parent_group_id if hasattr(market_group, 'parent_group_id') else None
+                market_group = ItemMarketGroup.objects.only("parent_group_id").get(
+                    pk=current_id
+                )
+                current_id = (
+                    market_group.parent_group_id
+                    if hasattr(market_group, "parent_group_id")
+                    else None
+                )
             except ItemMarketGroup.DoesNotExist:
                 break
 
@@ -521,11 +579,13 @@ def evaluate_contract_against_definition(
     - Substitution: -1 point
     - Final score = (expected_items - penalty_points) / expected_items × 100
     """
-    remaining = Counter({
-        type_id: int(item.included_qty)
-        for type_id, item in contract_items.items()
-        if int(item.included_qty or 0) > 0
-    })
+    remaining = Counter(
+        {
+            type_id: int(item.included_qty)
+            for type_id, item in contract_items.items()
+            if int(item.included_qty or 0) > 0
+        }
+    )
 
     hard_failures: list[dict[str, Any]] = []
     warnings: list[dict[str, Any]] = []
@@ -538,12 +598,19 @@ def evaluate_contract_against_definition(
     expected_items = 0  # Total items we expect (max possible points)
     penalty_points = Decimal("0.00")  # Total penalties to subtract
 
-    substitution_rules_by_expected: dict[int, list[SubstitutionRuleData]] = defaultdict(list)
+    substitution_rules_by_expected: dict[int, list[SubstitutionRuleData]] = defaultdict(
+        list
+    )
     for substitution in fitting.substitutions:
-        substitution_rules_by_expected[substitution.expected_type_id].append(substitution)
+        substitution_rules_by_expected[substitution.expected_type_id].append(
+            substitution
+        )
 
     # Process each expected item in the fitting
-    for rule in sorted(fitting.item_rules, key=lambda entry: (entry.sort_order, entry.expected_type_name.lower())):
+    for rule in sorted(
+        fitting.item_rules,
+        key=lambda entry: (entry.sort_order, entry.expected_type_name.lower()),
+    ):
         expected_type = fitting.type_info.get(
             rule.expected_type_id,
             TypeInfo(type_id=rule.expected_type_id, name=rule.expected_type_name),
@@ -563,16 +630,18 @@ def evaluate_contract_against_definition(
                 if remaining[rule.expected_type_id] <= 0:
                     remaining.pop(rule.expected_type_id, None)
                 used_learned_rule = True
-                item_rows.append(_row(
-                    expected_type_id=rule.expected_type_id,
-                    expected_name=expected_type.name,
-                    actual_qty=exact_qty,
-                    included_qty=included_qty,
-                    excluded_qty=excluded_qty,
-                    expected_qty=rule.expected_quantity,
-                    reason="Ignored by doctrine policy.",
-                    category=rule.category,
-                ))
+                item_rows.append(
+                    _row(
+                        expected_type_id=rule.expected_type_id,
+                        expected_name=expected_type.name,
+                        actual_qty=exact_qty,
+                        included_qty=included_qty,
+                        excluded_qty=excluded_qty,
+                        expected_qty=rule.expected_quantity,
+                        reason="Ignored by doctrine policy.",
+                        category=rule.category,
+                    )
+                )
             continue
 
         # Count this item in our expected total (modules and consumable stacks both = 1 point)
@@ -589,21 +658,38 @@ def evaluate_contract_against_definition(
         if shortage_target > 0:
             explicit_rules = sorted(
                 substitution_rules_by_expected.get(rule.expected_type_id, []),
-                key=lambda entry: (entry.penalty_points, entry.rule_type, entry.allowed_type_id or 0),
+                key=lambda entry: (
+                    entry.penalty_points,
+                    entry.rule_type,
+                    entry.allowed_type_id or 0,
+                ),
             )
             candidate_actual_ids = [
-                type_id for type_id, qty in remaining.items()
+                type_id
+                for type_id, qty in remaining.items()
                 if qty > 0 and type_id != rule.expected_type_id
             ]
             for actual_type_id in candidate_actual_ids:
                 if substitute_qty >= shortage_target:
                     break
-                actual_info = fitting.type_info.get(actual_type_id) or _type_info_from_contract_item(contract_items.get(actual_type_id)) or TypeInfo(type_id=actual_type_id, name=str(actual_type_id))
-                matched_rule = next((
-                    sub_rule for sub_rule in explicit_rules
-                    if _substitution_matches(sub_rule, expected=expected_type, actual=actual_info)
-                ), None)
-                implicit_penalty = _implicit_substitution_penalty(fitting.profile, expected=expected_type, actual=actual_info)
+                actual_info = (
+                    fitting.type_info.get(actual_type_id)
+                    or _type_info_from_contract_item(contract_items.get(actual_type_id))
+                    or TypeInfo(type_id=actual_type_id, name=str(actual_type_id))
+                )
+                matched_rule = next(
+                    (
+                        sub_rule
+                        for sub_rule in explicit_rules
+                        if _substitution_matches(
+                            sub_rule, expected=expected_type, actual=actual_info
+                        )
+                    ),
+                    None,
+                )
+                implicit_penalty = _implicit_substitution_penalty(
+                    fitting.profile, expected=expected_type, actual=actual_info
+                )
 
                 if matched_rule is None and implicit_penalty is None:
                     continue
@@ -621,40 +707,54 @@ def evaluate_contract_against_definition(
                 if matched_rule is not None and matched_rule.rule_type == "specific":
                     penalty = ZERO
                 else:
-                    penalty = matched_rule.penalty_points if matched_rule is not None else implicit_penalty
+                    penalty = (
+                        matched_rule.penalty_points
+                        if matched_rule is not None
+                        else implicit_penalty
+                    )
                 penalty = _decimal(penalty)
                 if penalty > ZERO:
                     penalty_points += penalty
                     exact_match = False
                 used_learned_rule = True
 
-                applied_substitutions.append({
-                    "type_id": actual_info.type_id,
-                    "name": actual_info.name,
-                    "qty": use_qty,
-                    "penalty_points": float(penalty),
-                    "rule_type": matched_rule.rule_type if matched_rule else "profile_variant",
-                })
+                applied_substitutions.append(
+                    {
+                        "type_id": actual_info.type_id,
+                        "name": actual_info.name,
+                        "qty": use_qty,
+                        "penalty_points": float(penalty),
+                        "rule_type": (
+                            matched_rule.rule_type
+                            if matched_rule
+                            else "profile_variant"
+                        ),
+                    }
+                )
                 if penalty > ZERO:
-                    warnings.append(_issue(
-                        "warning",
-                        "substitution",
-                        f"{expected_type.name} matched with {actual_info.name}.",
-                        expected_type_id=expected_type.type_id,
-                        actual_type_id=actual_info.type_id,
-                        quantity=use_qty,
-                        fitting_id=fitting.fitting_id,
-                    ))
+                    warnings.append(
+                        _issue(
+                            "warning",
+                            "substitution",
+                            f"{expected_type.name} matched with {actual_info.name}.",
+                            expected_type_id=expected_type.type_id,
+                            actual_type_id=actual_info.type_id,
+                            quantity=use_qty,
+                            fitting_id=fitting.fitting_id,
+                        )
+                    )
                 else:
-                    approved_substitutions.append(_issue(
-                        "info",
-                        "approved_substitution",
-                        f"{expected_type.name} matched with approved substitute {actual_info.name}.",
-                        expected_type_id=expected_type.type_id,
-                        actual_type_id=actual_info.type_id,
-                        quantity=use_qty,
-                        fitting_id=fitting.fitting_id,
-                    ))
+                    approved_substitutions.append(
+                        _issue(
+                            "info",
+                            "approved_substitution",
+                            f"{expected_type.name} matched with approved substitute {actual_info.name}.",
+                            expected_type_id=expected_type.type_id,
+                            actual_type_id=actual_info.type_id,
+                            quantity=use_qty,
+                            fitting_id=fitting.fitting_id,
+                        )
+                    )
 
         actual_qty = exact_qty + substitute_qty
         matched_tolerance = _match_tolerance(
@@ -673,14 +773,20 @@ def evaluate_contract_against_definition(
 
         # Check for hull mismatch first (automatic fail)
         if rule.is_hull and actual_qty <= 0:
-            if not any(item.get("code") == "missing_required" and item.get("expected_type_id") == expected_type.type_id for item in hard_failures):
-                hard_failures.append(_issue(
-                    "error",
-                    "wrong_hull",
-                    f"Expected hull {expected_type.name}, but it is missing.",
-                    expected_type_id=expected_type.type_id,
-                    fitting_id=fitting.fitting_id,
-                ))
+            if not any(
+                item.get("code") == "missing_required"
+                and item.get("expected_type_id") == expected_type.type_id
+                for item in hard_failures
+            ):
+                hard_failures.append(
+                    _issue(
+                        "error",
+                        "wrong_hull",
+                        f"Expected hull {expected_type.name}, but it is missing.",
+                        expected_type_id=expected_type.type_id,
+                        fitting_id=fitting.fitting_id,
+                    )
+                )
             status = "error"
             exact_match = False
             reason = "Wrong hull for doctrine."
@@ -694,16 +800,22 @@ def evaluate_contract_against_definition(
             penalty_points += Decimal("1.00")  # -1 point for missing optional
             used_learned_rule = True
             reason = "Optional doctrine item is missing."
-            warnings.append(_issue(
-                "warning",
-                "optional_missing",
-                reason,
-                expected_type_id=expected_type.type_id,
-                fitting_id=fitting.fitting_id,
-            ))
+            warnings.append(
+                _issue(
+                    "warning",
+                    "optional_missing",
+                    reason,
+                    expected_type_id=expected_type.type_id,
+                    fitting_id=fitting.fitting_id,
+                )
+            )
 
         # Required item missing but covered by an explicit tolerance rule
-        elif actual_qty < minimum_qty and matched_tolerance is not None and _decimal(matched_tolerance.penalty_points) <= ZERO:
+        elif (
+            actual_qty < minimum_qty
+            and matched_tolerance is not None
+            and _decimal(matched_tolerance.penalty_points) <= ZERO
+        ):
             used_learned_rule = True
             reason = "Allowed quantity variance."
 
@@ -713,15 +825,17 @@ def evaluate_contract_against_definition(
             exact_match = False
             penalty_points += Decimal("1.00")  # -1 point for missing required item
             reason = f"Expected at least {minimum_qty}, found {actual_qty}."
-            hard_failures.append(_issue(
-                "error",
-                "missing_required",
-                f"{expected_type.name}: {reason}",
-                expected_type_id=expected_type.type_id,
-                actual_qty=actual_qty,
-                expected_qty=minimum_qty,
-                fitting_id=fitting.fitting_id,
-            ))
+            hard_failures.append(
+                _issue(
+                    "error",
+                    "missing_required",
+                    f"{expected_type.name}: {reason}",
+                    expected_type_id=expected_type.type_id,
+                    actual_qty=actual_qty,
+                    expected_qty=minimum_qty,
+                    fitting_id=fitting.fitting_id,
+                )
+            )
             if not rule.is_hull:
                 if actual_qty == 0:
                     actions.append("optional_item")
@@ -749,8 +863,12 @@ def evaluate_contract_against_definition(
             # For consumables, check if quantity is within ±20%
             if is_consumable and preferred_qty > 0:
                 tolerance_pct = Decimal("0.20")  # 20%
-                lower_bound = int(Decimal(preferred_qty) * (Decimal("1.00") - tolerance_pct))
-                upper_bound = int(Decimal(preferred_qty) * (Decimal("1.00") + tolerance_pct))
+                lower_bound = int(
+                    Decimal(preferred_qty) * (Decimal("1.00") - tolerance_pct)
+                )
+                upper_bound = int(
+                    Decimal(preferred_qty) * (Decimal("1.00") + tolerance_pct)
+                )
 
                 if actual_qty < lower_bound or actual_qty > upper_bound:
                     # Outside tolerance: -0.5 points
@@ -758,40 +876,48 @@ def evaluate_contract_against_definition(
                     exact_match = False
                     status = "warning"
                     reason = f"Consumable quantity {actual_qty} outside ±20% of expected {preferred_qty}."
-                    warnings.append(_issue(
-                        "warning",
-                        "consumable_quantity_tolerance",
-                        f"{expected_type.name}: {reason}",
-                        expected_type_id=expected_type.type_id,
-                        actual_qty=actual_qty,
-                        expected_qty=preferred_qty,
-                        fitting_id=fitting.fitting_id,
-                    ))
+                    warnings.append(
+                        _issue(
+                            "warning",
+                            "consumable_quantity_tolerance",
+                            f"{expected_type.name}: {reason}",
+                            expected_type_id=expected_type.type_id,
+                            actual_qty=actual_qty,
+                            expected_qty=preferred_qty,
+                            fitting_id=fitting.fitting_id,
+                        )
+                    )
                     actions.append("quantity_tolerance")
 
         if applied_substitutions and status == "ok":
-            approved_names = [item["name"] for item in applied_substitutions if float(item.get("penalty_points") or 0) <= 0]
+            approved_names = [
+                item["name"]
+                for item in applied_substitutions
+                if float(item.get("penalty_points") or 0) <= 0
+            ]
             if approved_names:
                 if len(approved_names) == 1:
                     reason = f"Approved substitute: {approved_names[0]}."
                 else:
                     reason = f"Approved substitutes: {', '.join(approved_names)}."
 
-        item_rows.append(_row(
-            expected_type_id=rule.expected_type_id,
-            expected_name=expected_type.name,
-            actual_qty=actual_qty,
-            included_qty=included_qty,
-            excluded_qty=excluded_qty,
-            expected_qty=preferred_qty,
-            status=status,
-            reason=reason,
-            is_missing=actual_qty <= 0 and minimum_qty > 0,
-            actions=actions,
-            category=rule.category,
-            matched_type_ids=[item["type_id"] for item in applied_substitutions],
-            matched_types=[item["name"] for item in applied_substitutions],
-        ))
+        item_rows.append(
+            _row(
+                expected_type_id=rule.expected_type_id,
+                expected_name=expected_type.name,
+                actual_qty=actual_qty,
+                included_qty=included_qty,
+                excluded_qty=excluded_qty,
+                expected_qty=preferred_qty,
+                status=status,
+                reason=reason,
+                is_missing=actual_qty <= 0 and minimum_qty > 0,
+                actions=actions,
+                category=rule.category,
+                matched_type_ids=[item["type_id"] for item in applied_substitutions],
+                matched_types=[item["name"] for item in applied_substitutions],
+            )
+        )
 
     # Handle extra unexpected items
     for actual_type_id, qty in list(remaining.items()):
@@ -799,59 +925,75 @@ def evaluate_contract_against_definition(
             continue
         contract_item = contract_items.get(actual_type_id)
         actual_name = contract_item.name if contract_item else str(actual_type_id)
-        actual_type_info = fitting.type_info.get(actual_type_id) or _type_info_from_contract_item(contract_item) or TypeInfo(type_id=actual_type_id, name=actual_name)
-        is_consumable_extra = _is_consumable_market_group(actual_type_info.market_group_id)
 
         if fitting.profile.allow_extra_items:
             exact_match = False
             penalty_points += Decimal("1.00")  # -1 point for extra item
-            warnings.append(_issue(
-                "warning",
-                "unexpected_extra_item",
-                f"Extra item: {actual_name} (qty: {qty}).",
-                actual_type_id=actual_type_id,
-                actual_qty=qty,
-                fitting_id=fitting.fitting_id,
-            ))
-            item_rows.append(_row(
-                expected_type_id=None,
-                expected_name=actual_name,
-                actual_type_id=actual_type_id,
-                actual_name=actual_name,
-                actual_qty=qty,
-                included_qty=int(contract_item.included_qty) if contract_item else qty,
-                excluded_qty=int(contract_item.excluded_qty) if contract_item else 0,
-                status="warning",
-                reason="Unexpected extra item allowed by profile.",
-                actions=["ignore_extra_item"],
-            ))
+            warnings.append(
+                _issue(
+                    "warning",
+                    "unexpected_extra_item",
+                    f"Extra item: {actual_name} (qty: {qty}).",
+                    actual_type_id=actual_type_id,
+                    actual_qty=qty,
+                    fitting_id=fitting.fitting_id,
+                )
+            )
+            item_rows.append(
+                _row(
+                    expected_type_id=None,
+                    expected_name=actual_name,
+                    actual_type_id=actual_type_id,
+                    actual_name=actual_name,
+                    actual_qty=qty,
+                    included_qty=(
+                        int(contract_item.included_qty) if contract_item else qty
+                    ),
+                    excluded_qty=(
+                        int(contract_item.excluded_qty) if contract_item else 0
+                    ),
+                    status="warning",
+                    reason="Unexpected extra item allowed by profile.",
+                    actions=["ignore_extra_item"],
+                )
+            )
         else:
             exact_match = False
             penalty_points += Decimal("1.00")  # -1 point for extra item
-            hard_failures.append(_issue(
-                "error",
-                "unexpected_extra_item",
-                f"Extra item not allowed: {actual_name} (qty: {qty}).",
-                actual_type_id=actual_type_id,
-                actual_qty=qty,
-                fitting_id=fitting.fitting_id,
-            ))
-            item_rows.append(_row(
-                expected_type_id=None,
-                expected_name=actual_name,
-                actual_type_id=actual_type_id,
-                actual_name=actual_name,
-                actual_qty=qty,
-                included_qty=int(contract_item.included_qty) if contract_item else qty,
-                excluded_qty=int(contract_item.excluded_qty) if contract_item else 0,
-                status="error",
-                reason="Unexpected extra item is not allowed by profile.",
-                actions=["ignore_extra_item"],
-            ))
+            hard_failures.append(
+                _issue(
+                    "error",
+                    "unexpected_extra_item",
+                    f"Extra item not allowed: {actual_name} (qty: {qty}).",
+                    actual_type_id=actual_type_id,
+                    actual_qty=qty,
+                    fitting_id=fitting.fitting_id,
+                )
+            )
+            item_rows.append(
+                _row(
+                    expected_type_id=None,
+                    expected_name=actual_name,
+                    actual_type_id=actual_type_id,
+                    actual_name=actual_name,
+                    actual_qty=qty,
+                    included_qty=(
+                        int(contract_item.included_qty) if contract_item else qty
+                    ),
+                    excluded_qty=(
+                        int(contract_item.excluded_qty) if contract_item else 0
+                    ),
+                    status="error",
+                    reason="Unexpected extra item is not allowed by profile.",
+                    actions=["ignore_extra_item"],
+                )
+            )
 
     # Calculate final score using item-count method
     # Score = (expected_items - penalty_points) / expected_items × 100
-    has_wrong_hull = any(failure.get("code") == "wrong_hull" for failure in hard_failures)
+    has_wrong_hull = any(
+        failure.get("code") == "wrong_hull" for failure in hard_failures
+    )
     if has_wrong_hull:
         score = ZERO
     elif expected_items == 0:
@@ -874,7 +1016,9 @@ def evaluate_contract_against_definition(
             "allow_extra_items": fitting.profile.allow_extra_items,
         },
         "item_rows": item_rows,
-        "substitutions": [warning for warning in warnings if warning.get("code") == "substitution"],
+        "substitutions": [
+            warning for warning in warnings if warning.get("code") == "substitution"
+        ],
         "approved_substitutions": approved_substitutions,
         "scoring_details": {
             "expected_items": expected_items,
@@ -882,7 +1026,9 @@ def evaluate_contract_against_definition(
             "points_earned": float(Decimal(expected_items) - penalty_points),
         },
     }
-    _maybe_add_substitution_suggestions(item_rows, contract_items=contract_items, fitting=fitting)
+    _maybe_add_substitution_suggestions(
+        item_rows, contract_items=contract_items, fitting=fitting
+    )
 
     return CandidateMatch(
         fitting_id=fitting.fitting_id,
@@ -915,11 +1061,18 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
     item_rows: list[dict[str, Any]] = []
     exact_match = True
     used_learned_rule = False
-    substitution_rules_by_expected: dict[int, list[SubstitutionRuleData]] = defaultdict(list)
+    substitution_rules_by_expected: dict[int, list[SubstitutionRuleData]] = defaultdict(
+        list
+    )
     for substitution in fitting.substitutions:
-        substitution_rules_by_expected[substitution.expected_type_id].append(substitution)
+        substitution_rules_by_expected[substitution.expected_type_id].append(
+            substitution
+        )
 
-    for rule in sorted(fitting.item_rules, key=lambda entry: (entry.sort_order, entry.expected_type_name.lower())):
+    for rule in sorted(
+        fitting.item_rules,
+        key=lambda entry: (entry.sort_order, entry.expected_type_name.lower()),
+    ):
         expected_type = fitting.type_info.get(
             rule.expected_type_id,
             TypeInfo(type_id=rule.expected_type_id, name=rule.expected_type_name),
@@ -960,7 +1113,11 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
         if shortage_target > 0:
             explicit_rules = sorted(
                 substitution_rules_by_expected.get(rule.expected_type_id, []),
-                key=lambda entry: (entry.penalty_points, entry.rule_type, entry.allowed_type_id or 0),
+                key=lambda entry: (
+                    entry.penalty_points,
+                    entry.rule_type,
+                    entry.allowed_type_id or 0,
+                ),
             )
             candidate_actual_ids = [
                 type_id
@@ -970,12 +1127,17 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
             for actual_type_id in candidate_actual_ids:
                 if substitute_qty >= shortage_target:
                     break
-                actual_info = fitting.type_info.get(actual_type_id, TypeInfo(type_id=actual_type_id, name=str(actual_type_id)))
+                actual_info = fitting.type_info.get(
+                    actual_type_id,
+                    TypeInfo(type_id=actual_type_id, name=str(actual_type_id)),
+                )
                 matched_rule = next(
                     (
                         sub_rule
                         for sub_rule in explicit_rules
-                        if _substitution_matches(sub_rule, expected=expected_type, actual=actual_info)
+                        if _substitution_matches(
+                            sub_rule, expected=expected_type, actual=actual_info
+                        )
                     ),
                     None,
                 )
@@ -994,7 +1156,11 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
                 if remaining[actual_type_id] <= 0:
                     remaining.pop(actual_type_id, None)
                 substitute_qty += use_qty
-                penalty = matched_rule.penalty_points if matched_rule else implicit_penalty or ZERO
+                penalty = (
+                    matched_rule.penalty_points
+                    if matched_rule
+                    else implicit_penalty or ZERO
+                )
                 if penalty > 0:
                     score -= penalty
                 exact_match = False
@@ -1005,7 +1171,11 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
                         "name": actual_info.name,
                         "qty": use_qty,
                         "penalty_points": float(penalty),
-                        "rule_type": matched_rule.rule_type if matched_rule else "profile_variant",
+                        "rule_type": (
+                            matched_rule.rule_type
+                            if matched_rule
+                            else "profile_variant"
+                        ),
                     }
                 )
                 warnings.append(
@@ -1094,7 +1264,12 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
                     )
                 )
                 actions.append("quantity_tolerance")
-            elif fitting.profile.allow_extra_items and rule.category in {"cargo", "ammo", "script", "drone"}:
+            elif fitting.profile.allow_extra_items and rule.category in {
+                "cargo",
+                "ammo",
+                "script",
+                "drone",
+            }:
                 score -= Decimal("1.00")
                 exact_match = False
                 status = "warning"
@@ -1189,7 +1364,11 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
                 actions.append("quantity_tolerance")
 
         if rule.is_hull and actual_qty <= 0:
-            if not any(item.get("code") == "missing_required" and item.get("expected_type_id") == expected_type.type_id for item in hard_failures):
+            if not any(
+                item.get("code") == "missing_required"
+                and item.get("expected_type_id") == expected_type.type_id
+                for item in hard_failures
+            ):
                 hard_failures.append(
                     _issue(
                         "error",
@@ -1250,8 +1429,12 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
                     actual_type_id=actual_type_id,
                     actual_name=actual_name,
                     actual_qty=qty,
-                    included_qty=int(contract_item.included_qty) if contract_item else qty,
-                    excluded_qty=int(contract_item.excluded_qty) if contract_item else 0,
+                    included_qty=(
+                        int(contract_item.included_qty) if contract_item else qty
+                    ),
+                    excluded_qty=(
+                        int(contract_item.excluded_qty) if contract_item else 0
+                    ),
                     status="warning",
                     reason="Unexpected extra item allowed by profile.",
                     actions=["ignore_extra_item"],
@@ -1276,8 +1459,12 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
                     actual_type_id=actual_type_id,
                     actual_name=actual_name,
                     actual_qty=qty,
-                    included_qty=int(contract_item.included_qty) if contract_item else qty,
-                    excluded_qty=int(contract_item.excluded_qty) if contract_item else 0,
+                    included_qty=(
+                        int(contract_item.included_qty) if contract_item else qty
+                    ),
+                    excluded_qty=(
+                        int(contract_item.excluded_qty) if contract_item else 0
+                    ),
                     status="error",
                     reason="Unexpected extra item is not allowed by profile.",
                     actions=["ignore_extra_item"],
@@ -1285,7 +1472,9 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
             )
 
     # Force score to 0 if hull doesn't match
-    has_wrong_hull = any(failure.get("code") == "wrong_hull" for failure in hard_failures)
+    has_wrong_hull = any(
+        failure.get("code") == "wrong_hull" for failure in hard_failures
+    )
     if has_wrong_hull:
         score = ZERO
     else:
@@ -1304,7 +1493,9 @@ def evaluate_contract_against_definition_OLD_QUANTITY_BASED(
             "allow_extra_items": fitting.profile.allow_extra_items,
         },
         "item_rows": item_rows,
-        "substitutions": [warning for warning in warnings if warning.get("code") == "substitution"],
+        "substitutions": [
+            warning for warning in warnings if warning.get("code") == "substitution"
+        ],
     }
     return CandidateMatch(
         fitting_id=fitting.fitting_id,
@@ -1341,9 +1532,18 @@ def _select_result(
                 match_source="forced",
                 match_status="needs_review",
                 score=ZERO,
-                hard_failures=[_issue("error", "invalid_forced_fit", "Forced doctrine could not be evaluated.")],
+                hard_failures=[
+                    _issue(
+                        "error",
+                        "invalid_forced_fit",
+                        "Forced doctrine could not be evaluated.",
+                    )
+                ],
                 warnings=[],
-                evidence={"forced_fit_id": forced_fit_id, "candidates": _candidate_summaries(candidates)},
+                evidence={
+                    "forced_fit_id": forced_fit_id,
+                    "candidates": _candidate_summaries(candidates),
+                },
             )
         status = "matched" if candidate.auto_match else "needs_review"
         evidence = dict(candidate.evidence)
@@ -1373,7 +1573,9 @@ def _select_result(
                 matched_fitting_name=candidate.fitting_name,
                 match_source="manual_accept",
                 match_status="matched",
-                score=max(candidate.score, candidate.review_threshold).quantize(Decimal("0.01")),
+                score=max(candidate.score, candidate.review_threshold).quantize(
+                    Decimal("0.01")
+                ),
                 hard_failures=candidate.hard_failures,
                 warnings=candidate.warnings,
                 evidence=evidence,
@@ -1387,15 +1589,30 @@ def _select_result(
             match_source="auto",
             match_status="no_match",
             score=ZERO,
-            hard_failures=[_issue("error", "manual_reject", "Manually marked as no match.")],
+            hard_failures=[
+                _issue("error", "manual_reject", "Manually marked as no match.")
+            ],
             warnings=[],
-            evidence={"decision": manual_decision, "candidates": _candidate_summaries(candidates)},
+            evidence={
+                "decision": manual_decision,
+                "candidates": _candidate_summaries(candidates),
+            },
         )
     viable = [candidate for candidate in candidates if candidate.viable]
-    viable.sort(key=lambda candidate: (-candidate.score, candidate.fitting_name.lower(), candidate.fitting_id))
+    viable.sort(
+        key=lambda candidate: (
+            -candidate.score,
+            candidate.fitting_name.lower(),
+            candidate.fitting_id,
+        )
+    )
 
     if not viable:
-        top_candidate = max(candidates, key=lambda candidate: (candidate.score, candidate.fitting_name.lower()), default=None)
+        top_candidate = max(
+            candidates,
+            key=lambda candidate: (candidate.score, candidate.fitting_name.lower()),
+            default=None,
+        )
         evidence = dict(getattr(top_candidate, "evidence", {}) or {})
         evidence["selected_fit_id"] = getattr(top_candidate, "fitting_id", None)
         evidence["selected_fit_name"] = getattr(top_candidate, "fitting_name", None)
@@ -1428,8 +1645,13 @@ def _select_result(
         )
 
     selected = viable[0]
-    ambiguous = len([candidate for candidate in viable if candidate.score == selected.score]) > 1
-    match_status = "matched" if selected.auto_match and not ambiguous else "needs_review"
+    ambiguous = (
+        len([candidate for candidate in viable if candidate.score == selected.score])
+        > 1
+    )
+    match_status = (
+        "matched" if selected.auto_match and not ambiguous else "needs_review"
+    )
     warnings = list(selected.warnings)
     if ambiguous:
         warnings.append(
@@ -1437,7 +1659,11 @@ def _select_result(
                 "warning",
                 "ambiguous_match",
                 "Multiple fittings scored equally; review is required.",
-                fitting_ids=[candidate.fitting_id for candidate in viable if candidate.score == selected.score],
+                fitting_ids=[
+                    candidate.fitting_id
+                    for candidate in viable
+                    if candidate.score == selected.score
+                ],
             )
         )
     evidence = dict(selected.evidence)
@@ -1469,14 +1695,21 @@ def _candidate_summaries(candidates: Iterable[CandidateMatch]) -> list[dict[str,
             "auto_match": candidate.auto_match,
             "viable": candidate.viable,
         }
-        for candidate in sorted(candidates, key=lambda entry: (-entry.score, entry.fitting_name.lower(), entry.fitting_id))
+        for candidate in sorted(
+            candidates,
+            key=lambda entry: (
+                -entry.score,
+                entry.fitting_name.lower(),
+                entry.fitting_id,
+            ),
+        )
     ]
 
 
 def _model_refs():
-    from django.utils import timezone
-    from django.db.models import Sum
     from corptools.models import CorporateContract, CorporateContractItem
+    from django.db.models import Sum
+    from django.utils import timezone
     from eveuniverse.models import EveType
     from fittings.models import Fitting, FittingItem
 
@@ -1631,7 +1864,11 @@ def _load_fit_definitions(fit_ids: Iterable[int]) -> dict[int, FittingDefinition
                     sort_order=0,
                 )
             )
-            type_info_by_fit[fit_id][type_id] = _type_info_from_obj(type_obj) if type_obj is not None else TypeInfo(type_id=type_id, name=name)
+            type_info_by_fit[fit_id][type_id] = (
+                _type_info_from_obj(type_obj)
+                if type_obj is not None
+                else TypeInfo(type_id=type_id, name=name)
+            )
 
     for rule in explicit_rules:
         fit_id = int(rule.profile.fitting_id)
@@ -1657,7 +1894,9 @@ def _load_fit_definitions(fit_ids: Iterable[int]) -> dict[int, FittingDefinition
                 break
         if not replaced:
             rules_by_fit[fit_id].append(explicit_rule)
-        type_info_by_fit[fit_id][int(rule.eve_type_id)] = _type_info_from_obj(rule.eve_type)
+        type_info_by_fit[fit_id][int(rule.eve_type_id)] = _type_info_from_obj(
+            rule.eve_type
+        )
 
     substitutions_by_fit: dict[int, list[SubstitutionRuleData]] = defaultdict(list)
     for rule in substitutions:
@@ -1666,7 +1905,9 @@ def _load_fit_definitions(fit_ids: Iterable[int]) -> dict[int, FittingDefinition
             SubstitutionRuleData(
                 expected_type_id=int(rule.expected_type_id),
                 rule_type=rule.rule_type,
-                allowed_type_id=int(rule.allowed_type_id) if rule.allowed_type_id else None,
+                allowed_type_id=(
+                    int(rule.allowed_type_id) if rule.allowed_type_id else None
+                ),
                 max_meta_level_delta=int(rule.max_meta_level_delta or 0),
                 same_slot_only=bool(rule.same_slot_only),
                 same_group_only=bool(rule.same_group_only),
@@ -1674,11 +1915,17 @@ def _load_fit_definitions(fit_ids: Iterable[int]) -> dict[int, FittingDefinition
                 notes=rule.notes,
             )
         )
-        type_info_by_fit[fit_id][int(rule.expected_type_id)] = _type_info_from_obj(rule.expected_type)
+        type_info_by_fit[fit_id][int(rule.expected_type_id)] = _type_info_from_obj(
+            rule.expected_type
+        )
         if rule.allowed_type_id:
-            type_info_by_fit[fit_id][int(rule.allowed_type_id)] = _type_info_from_obj(rule.allowed_type)
+            type_info_by_fit[fit_id][int(rule.allowed_type_id)] = _type_info_from_obj(
+                rule.allowed_type
+            )
 
-    tolerances_by_fit: dict[int, dict[int, list[QuantityToleranceData]]] = defaultdict(lambda: defaultdict(list))
+    tolerances_by_fit: dict[int, dict[int, list[QuantityToleranceData]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
     for tolerance in tolerances:
         fit_id = int(tolerance.profile.fitting_id)
         tolerances_by_fit[fit_id][int(tolerance.eve_type_id)].append(
@@ -1690,7 +1937,9 @@ def _load_fit_definitions(fit_ids: Iterable[int]) -> dict[int, FittingDefinition
                 penalty_points=_decimal(tolerance.penalty_points),
             )
         )
-        type_info_by_fit[fit_id][int(tolerance.eve_type_id)] = _type_info_from_obj(tolerance.eve_type)
+        type_info_by_fit[fit_id][int(tolerance.eve_type_id)] = _type_info_from_obj(
+            tolerance.eve_type
+        )
 
     fit_definitions: dict[int, FittingDefinition] = {}
     for fit in fit_rows:
@@ -1698,18 +1947,25 @@ def _load_fit_definitions(fit_ids: Iterable[int]) -> dict[int, FittingDefinition
         profile_data = MatchProfileData(
             fitting_id=int(fit.pk),
             enabled=bool(getattr(profile, "enabled", True)),
-            auto_match_threshold=_decimal(getattr(profile, "auto_match_threshold", Decimal("95.00"))),
-            review_threshold=_decimal(getattr(profile, "review_threshold", Decimal("80.00"))),
+            auto_match_threshold=_decimal(
+                getattr(profile, "auto_match_threshold", Decimal("95.00"))
+            ),
+            review_threshold=_decimal(
+                getattr(profile, "review_threshold", Decimal("80.00"))
+            ),
             allow_extra_items=bool(getattr(profile, "allow_extra_items", True)),
             allow_meta_variants=bool(getattr(profile, "allow_meta_variants", False)),
-            allow_faction_variants=bool(getattr(profile, "allow_faction_variants", False)),
+            allow_faction_variants=bool(
+                getattr(profile, "allow_faction_variants", False)
+            ),
             notes=getattr(profile, "notes", "") or "",
         )
         fit_definitions[int(fit.pk)] = FittingDefinition(
             fitting_id=int(fit.pk),
             fitting_name=fit.name,
             ship_type_id=int(fit.ship_type_type_id),
-            ship_type_name=getattr(getattr(fit, "ship_type", None), "name", None) or f"Hull {fit.ship_type_type_id}",
+            ship_type_name=getattr(getattr(fit, "ship_type", None), "name", None)
+            or f"Hull {fit.ship_type_type_id}",
             profile=profile_data,
             item_rules=rules_by_fit.get(int(fit.pk), []),
             substitutions=substitutions_by_fit.get(int(fit.pk), []),
@@ -1729,7 +1985,9 @@ def _persist_results(results: list[MatchResultData]) -> None:
 
     contract_ids = [int(result.contract_id) for result in results]
     db_contract_ids = [str(contract_id) for contract_id in contract_ids]
-    existing = DoctrineMatchResult.objects.in_bulk(db_contract_ids, field_name="contract_id")
+    existing = DoctrineMatchResult.objects.in_bulk(
+        db_contract_ids, field_name="contract_id"
+    )
     to_create = []
     to_update = []
     for result in results:
@@ -1747,7 +2005,9 @@ def _persist_results(results: list[MatchResultData]) -> None:
         }
         current = existing.get(str(result.contract_id))
         if current is None:
-            to_create.append(DoctrineMatchResult(contract_id=str(result.contract_id), **payload))
+            to_create.append(
+                DoctrineMatchResult(contract_id=str(result.contract_id), **payload)
+            )
             continue
         for field_name, value in payload.items():
             setattr(current, field_name, value)
@@ -1775,10 +2035,14 @@ def _result_from_record(record) -> MatchResultData:
     matched_fitting_name = None
     if getattr(record, "matched_fitting_id", None):
         matched_fitting = getattr(record, "matched_fitting", None)
-        matched_fitting_name = getattr(matched_fitting, "name", None) or evidence.get("selected_fit_name")
+        matched_fitting_name = getattr(matched_fitting, "name", None) or evidence.get(
+            "selected_fit_name"
+        )
     return MatchResultData(
         contract_id=int(record.contract_id),
-        matched_fitting_id=int(record.matched_fitting_id) if record.matched_fitting_id else None,
+        matched_fitting_id=(
+            int(record.matched_fitting_id) if record.matched_fitting_id else None
+        ),
         matched_fitting_name=matched_fitting_name,
         match_source=record.match_source,
         match_status=record.match_status,
@@ -1814,17 +2078,25 @@ def get_or_match_contracts(
     if refresh:
         return match_contracts(contract_ids, persist=persist)
 
-    existing_rows = DoctrineMatchResult.objects.filter(contract_id__in=db_contract_ids).select_related("matched_fitting")
+    existing_rows = DoctrineMatchResult.objects.filter(
+        contract_id__in=db_contract_ids
+    ).select_related("matched_fitting")
     results: dict[int, MatchResultData] = {}
     for row in existing_rows:
         if _record_matches_current_engine(row):
             results[int(row.contract_id)] = _result_from_record(row)
 
-    missing_or_stale_ids = [contract_id for contract_id in contract_ids if contract_id not in results]
+    missing_or_stale_ids = [
+        contract_id for contract_id in contract_ids if contract_id not in results
+    ]
     if missing_or_stale_ids:
         results.update(match_contracts(missing_or_stale_ids, persist=persist))
 
-    return {contract_id: results[contract_id] for contract_id in contract_ids if contract_id in results}
+    return {
+        contract_id: results[contract_id]
+        for contract_id in contract_ids
+        if contract_id in results
+    }
 
 
 def get_or_match_contract(
@@ -1833,7 +2105,9 @@ def get_or_match_contract(
     persist: bool = True,
     refresh: bool = False,
 ) -> MatchResultData:
-    return get_or_match_contracts([int(contract_id)], persist=persist, refresh=refresh)[int(contract_id)]
+    return get_or_match_contracts([int(contract_id)], persist=persist, refresh=refresh)[
+        int(contract_id)
+    ]
 
 
 def match_contracts(
@@ -1860,13 +2134,18 @@ def match_contracts(
 
     if forced_fit_ids is None:
         forced_fit_ids = {
-            int(row["contract_id"]): int(row["forced_fitting_id"]) if row["forced_fitting_id"] else None
-            for row in CorporateContractSubsidy.objects.filter(contract_id__in=db_contract_ids)
-            .values("contract_id", "forced_fitting_id")
+            int(row["contract_id"]): (
+                int(row["forced_fitting_id"]) if row["forced_fitting_id"] else None
+            )
+            for row in CorporateContractSubsidy.objects.filter(
+                contract_id__in=db_contract_ids
+            ).values("contract_id", "forced_fitting_id")
         }
 
     latest_decisions: dict[int, dict[str, Any]] = {}
-    for decision in DoctrineContractDecision.objects.filter(contract_id__in=db_contract_ids).order_by("contract_id", "-created_at", "-id"):
+    for decision in DoctrineContractDecision.objects.filter(
+        contract_id__in=db_contract_ids
+    ).order_by("contract_id", "-created_at", "-id"):
         if decision.contract_id in latest_decisions:
             continue
         latest_decisions[int(decision.contract_id)] = {
@@ -1874,12 +2153,16 @@ def match_contracts(
             "fitting_id": int(decision.fitting_id) if decision.fitting_id else None,
             "summary": decision.summary,
             "details": decision.details,
-            "created_at": decision.created_at.isoformat() if decision.created_at else None,
+            "created_at": (
+                decision.created_at.isoformat() if decision.created_at else None
+            ),
         }
 
     contract_items_map: dict[int, dict[int, ContractItemData]] = defaultdict(dict)
     hull_type_ids: set[int] = set()
-    item_rows = CorporateContractItem.objects.filter(contract_id__in=db_contract_ids).select_related("type_name")
+    item_rows = CorporateContractItem.objects.filter(
+        contract_id__in=db_contract_ids
+    ).select_related("type_name")
     for row in item_rows:
         contract_id = int(row.contract_id)
         type_id = int(row.type_name_id)
@@ -1890,9 +2173,13 @@ def match_contracts(
             item = ContractItemData(
                 type_id=type_id,
                 name=getattr(eve_type, "name", None) or str(type_id),
-                category_id=_attr(eve_type, ("category_id", "eve_category_id", "category_fk_id")),
+                category_id=_attr(
+                    eve_type, ("category_id", "eve_category_id", "category_fk_id")
+                ),
                 group_id=_attr(eve_type, ("group_id", "eve_group_id", "group_fk_id")),
-                market_group_id=_attr(eve_type, ("market_group_id", "eve_market_group_id")),
+                market_group_id=_attr(
+                    eve_type, ("market_group_id", "eve_market_group_id")
+                ),
                 meta_level=_attr(eve_type, ("meta_level",)),
                 meta_group_id=_attr(eve_type, ("meta_group_id",)),
                 faction=("faction" in faction_hint or "navy" in faction_hint),
@@ -1907,7 +2194,9 @@ def match_contracts(
             item.excluded_qty += qty
 
     fit_ids = set(
-        Fitting.objects.filter(ship_type_type_id__in=hull_type_ids).values_list("id", flat=True)
+        Fitting.objects.filter(ship_type_type_id__in=hull_type_ids).values_list(
+            "id", flat=True
+        )
     )
     fit_ids.update(int(fit_id) for fit_id in forced_fit_ids.values() if fit_id)
     fit_ids.update(
@@ -1936,9 +2225,15 @@ def match_contracts(
         if preview_fit_id:
             candidate_fit_ids.add(int(preview_fit_id))
 
-        manual_fit_id = int(manual_decision["fitting_id"]) if manual_decision and manual_decision.get("fitting_id") else None
+        manual_fit_id = (
+            int(manual_decision["fitting_id"])
+            if manual_decision and manual_decision.get("fitting_id")
+            else None
+        )
         candidates = [
-            evaluate_contract_against_definition(contract_items, fit_definitions[fit_id])
+            evaluate_contract_against_definition(
+                contract_items, fit_definitions[fit_id]
+            )
             for fit_id in candidate_fit_ids
             if fit_id in fit_definitions
             and (
@@ -1951,13 +2246,21 @@ def match_contracts(
             contract_id=contract_id,
             candidates=candidates,
             forced_fit_id=forced_fit_id,
-            forced_fit_name=fit_definitions[forced_fit_id].fitting_name if forced_fit_id in fit_definitions else None,
+            forced_fit_name=(
+                fit_definitions[forced_fit_id].fitting_name
+                if forced_fit_id in fit_definitions
+                else None
+            ),
             manual_decision=manual_decision,
             close_match_threshold=close_match_threshold,
         )
 
     selected_fit_ids = {
-        int(result.matched_fitting_id or (result.evidence or {}).get("selected_fit_id") or 0)
+        int(
+            result.matched_fitting_id
+            or (result.evidence or {}).get("selected_fit_id")
+            or 0
+        )
         for result in results.values()
         if result.matched_fitting_id or (result.evidence or {}).get("selected_fit_id")
     }
@@ -1970,7 +2273,10 @@ def match_contracts(
 
     for result in results.values():
         evidence = dict(result.evidence or {})
-        selected_fit_id = int(result.matched_fitting_id or evidence.get("selected_fit_id") or 0) or None
+        selected_fit_id = (
+            int(result.matched_fitting_id or evidence.get("selected_fit_id") or 0)
+            or None
+        )
         pricing = pricing_map.get(selected_fit_id or 0)
         evidence["pricing"] = {
             "fit_id": selected_fit_id,

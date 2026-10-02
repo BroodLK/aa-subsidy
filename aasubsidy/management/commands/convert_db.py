@@ -1,22 +1,19 @@
-from decimal import Decimal
-
-from django.core.management.base import BaseCommand
-from django.db import transaction
-from django.utils import timezone
-
-from allianceauth.services.hooks import get_extension_logger
-
-from aasubsidy.tasks import (
-    sync_fitting_requests,
-    seed_all_types_into_subsidy,
-    refresh_subsidy_item_prices,
-)
-from aasubsidy.models import CorporateContractSubsidy
-from corptools.models import CorporateContract
-
 import csv
 import json
+from decimal import Decimal
 from pathlib import Path
+
+from allianceauth.services.hooks import get_extension_logger
+from corptools.models import CorporateContract
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from aasubsidy.models import CorporateContractSubsidy
+from aasubsidy.tasks import (
+    refresh_subsidy_item_prices,
+    seed_all_types_into_subsidy,
+    sync_fitting_requests,
+)
 
 logger = get_extension_logger(__name__)
 
@@ -25,8 +22,12 @@ class Command(BaseCommand):
     help = "Run initial data imports for Subsidy module: fittings -> types -> prices -> contract subsidies"
 
     def add_arguments(self, parser):
-        parser.add_argument("--dry-run", action="store_true", help="Do not persist writes.")
-        parser.add_argument("--chunk-size", type=int, default=1000, help="Batch size for upserts.")
+        parser.add_argument(
+            "--dry-run", action="store_true", help="Do not persist writes."
+        )
+        parser.add_argument(
+            "--chunk-size", type=int, default=1000, help="Batch size for upserts."
+        )
         parser.add_argument(
             "--contracts-dump",
             type=str,
@@ -46,22 +47,46 @@ class Command(BaseCommand):
         skip_sync: bool = bool(options.get("skip_sync"))
 
         if not skip_sync:
-            self.stdout.write(self.style.MIGRATE_HEADING("Step 1/4: Sync fitting requests (wait)…"))
-            res1 = sync_fitting_requests.apply(args=[], kwargs={}).get(disable_sync_subtasks=False)
+            self.stdout.write(
+                self.style.MIGRATE_HEADING("Step 1/4: Sync fitting requests (wait)…")
+            )
+            res1 = sync_fitting_requests.apply(args=[], kwargs={}).get(
+                disable_sync_subtasks=False
+            )
             self.stdout.write(self.style.SUCCESS(f"Fitting requests synced: {res1}"))
 
-            self.stdout.write(self.style.MIGRATE_HEADING("Step 2/4: Seed all EveTypes into SubsidyItemPrice (wait)…"))
-            res2 = seed_all_types_into_subsidy.apply(args=[], kwargs={}).get(disable_sync_subtasks=False)
+            self.stdout.write(
+                self.style.MIGRATE_HEADING(
+                    "Step 2/4: Seed all EveTypes into SubsidyItemPrice (wait)…"
+                )
+            )
+            res2 = seed_all_types_into_subsidy.apply(args=[], kwargs={}).get(
+                disable_sync_subtasks=False
+            )
             self.stdout.write(self.style.SUCCESS(f"Seed complete: {res2}"))
 
-            self.stdout.write(self.style.MIGRATE_HEADING("Step 3/4: Queue price refresh (no wait for inner task)…"))
-            res3 = refresh_subsidy_item_prices.apply(args=[], kwargs={}).get(disable_sync_subtasks=False)
+            self.stdout.write(
+                self.style.MIGRATE_HEADING(
+                    "Step 3/4: Queue price refresh (no wait for inner task)…"
+                )
+            )
+            res3 = refresh_subsidy_item_prices.apply(args=[], kwargs={}).get(
+                disable_sync_subtasks=False
+            )
             self.stdout.write(self.style.SUCCESS(f"Price refresh queued: {res3}"))
 
-        self.stdout.write(self.style.MIGRATE_HEADING("Step 4/4: Import Corporate Contracts into Subsidy (upsert)…"))
+        self.stdout.write(
+            self.style.MIGRATE_HEADING(
+                "Step 4/4: Import Corporate Contracts into Subsidy (upsert)…"
+            )
+        )
 
         if not dump_path:
-            self.stdout.write(self.style.ERROR("Missing --contracts-dump. Provide a CSV or JSON dump file."))
+            self.stdout.write(
+                self.style.ERROR(
+                    "Missing --contracts-dump. Provide a CSV or JSON dump file."
+                )
+            )
             return
 
         path = Path(dump_path)
@@ -72,12 +97,20 @@ class Command(BaseCommand):
         # Load dump rows
         rows = self._load_dump(path)
         if not rows:
-            self.stdout.write(self.style.WARNING("No rows loaded from dump; nothing to do."))
+            self.stdout.write(
+                self.style.WARNING("No rows loaded from dump; nothing to do.")
+            )
             return
 
-        created, updated = self._upsert_from_dump(rows, chunk_size=chunk_size, dry_run=dry_run)
+        created, updated = self._upsert_from_dump(
+            rows, chunk_size=chunk_size, dry_run=dry_run
+        )
         suffix = " (dry-run)" if dry_run else ""
-        self.stdout.write(self.style.SUCCESS(f"Contracts imported from dump{suffix}: created={created}, updated={updated}"))
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Contracts imported from dump{suffix}: created={created}, updated={updated}"
+            )
+        )
         self.stdout.write(self.style.SUCCESS("All done."))
 
     def _load_dump(self, path: Path) -> list[dict]:
@@ -89,7 +122,11 @@ class Command(BaseCommand):
                     # allow {"rows": [...]}
                     data = data.get("rows") or []
                 if not isinstance(data, list):
-                    self.stdout.write(self.style.ERROR("JSON dump must be a list or have 'rows' list."))
+                    self.stdout.write(
+                        self.style.ERROR(
+                            "JSON dump must be a list or have 'rows' list."
+                        )
+                    )
                     return []
                 return [self._normalize_row(d) for d in data if isinstance(d, dict)]
             except Exception as e:
@@ -153,12 +190,17 @@ class Command(BaseCommand):
 
         missing = [cid for cid in cid_list if cid not in cc_map]
         if missing:
-            logger.warning("Contracts in dump not found in CorporateContract: %s (showing up to 20)", missing[:20])
+            logger.warning(
+                "Contracts in dump not found in CorporateContract: %s (showing up to 20)",
+                missing[:20],
+            )
 
         # Prepare existing subsidy mapping
         existing = {
             s.contract_id: s
-            for s in CorporateContractSubsidy.objects.filter(contract_id__in=cc_map.values()).only(
+            for s in CorporateContractSubsidy.objects.filter(
+                contract_id__in=cc_map.values()
+            ).only(
                 "id", "contract_id", "review_status", "subsidy_amount", "paid", "reason"
             )
         }
@@ -187,13 +229,17 @@ class Command(BaseCommand):
                 else:
                     changed = False
                     if cur.review_status != data["review_status"]:
-                        cur.review_status = data["review_status"]; changed = True
+                        cur.review_status = data["review_status"]
+                        changed = True
                     if cur.subsidy_amount != data["subsidy_amount"]:
-                        cur.subsidy_amount = data["subsidy_amount"]; changed = True
+                        cur.subsidy_amount = data["subsidy_amount"]
+                        changed = True
                     if cur.paid != data["paid"]:
-                        cur.paid = data["paid"]; changed = True
+                        cur.paid = data["paid"]
+                        changed = True
                     if cur.reason != data["reason"]:
-                        cur.reason = data["reason"]; changed = True
+                        cur.reason = data["reason"]
+                        changed = True
                     if changed:
                         to_update.append(cur)
                         updated += 1
@@ -203,7 +249,9 @@ class Command(BaseCommand):
 
         if to_create:
             with transaction.atomic():
-                CorporateContractSubsidy.objects.bulk_create(to_create, ignore_conflicts=True)
+                CorporateContractSubsidy.objects.bulk_create(
+                    to_create, ignore_conflicts=True
+                )
         if to_update:
             with transaction.atomic():
                 CorporateContractSubsidy.objects.bulk_update(

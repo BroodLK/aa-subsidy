@@ -2,15 +2,9 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from celery import shared_task
-from django.core.exceptions import FieldDoesNotExist
-from django.db import transaction
-from django.db.models import Q
-from django.utils import timezone
-
-from allianceauth.authentication.models import CharacterOwnership
 from allianceauth.eveonline.models import EveCharacter
 from allianceauth.services.hooks import get_extension_logger
+from celery import shared_task
 from corptools.models import (
     CorporateContract,
     CorporateContractItem,
@@ -20,26 +14,27 @@ from corptools.models import (
     EveItemType,
     EveName,
 )
+from django.core.exceptions import FieldDoesNotExist
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from esi.errors import TokenError
 from esi.exceptions import (
-    ESIErrorLimitException,
     ESIBucketLimitException,
+    ESIErrorLimitException,
     HTTPClientError,
     HTTPNotModified,
 )
 from esi.models import Token
 from esi.openapi_clients import ESIClientProvider
+from fittings.models import Fitting
 
 from . import __title__, __version__, app_settings
 from .contracts.filters import apply_contract_exclusions
 from .contracts.matching import match_contracts
-from .helpers.contract_import import plan_claim_clearance
 from .helpers.services_update import update_all_prices
-from fittings.models import Fitting
 from .models import (
     CorporateContractSubsidy,
-    FittingClaim,
-    FittingClaimAutoClearance,
     FittingRequest,
     SubsidyConfig,
     SubsidyItemPrice,
@@ -54,7 +49,7 @@ ESI_CONTRACT_ITEM_SYNC_BATCH_SIZE = 50
 ESI_OPENAPI_SPEC_FILE = Path(__file__).resolve().with_name("esi_openapi.json")
 
 try:
-    from eveuniverse.models import EveType, EveMarketPrice
+    from eveuniverse.models import EveMarketPrice, EveType
 except Exception:
     EveType = None
     EveMarketPrice = None
@@ -163,9 +158,11 @@ def _sync_eve_item_category_via_esi(category_id: int):
     if category is not None:
         return category
 
-    payload = _esi_universe_client().Universe.GetUniverseCategoriesCategoryId(
-        category_id=category_id
-    ).result()
+    payload = (
+        _esi_universe_client()
+        .Universe.GetUniverseCategoriesCategoryId(category_id=category_id)
+        .result()
+    )
     category, _ = EveItemCategory.objects.update_or_create(
         category_id=category_id,
         defaults={"name": str(_esi_value(payload, "name", category_id))},
@@ -181,9 +178,11 @@ def _sync_eve_item_group_via_esi(group_id: int):
     if group is not None:
         return group
 
-    payload = _esi_universe_client().Universe.GetUniverseGroupsGroupId(
-        group_id=group_id
-    ).result()
+    payload = (
+        _esi_universe_client()
+        .Universe.GetUniverseGroupsGroupId(group_id=group_id)
+        .result()
+    )
     category = None
     category_id = _normalize_int(_esi_value(payload, "category_id"))
     if category_id:
@@ -200,9 +199,9 @@ def _sync_eve_item_group_via_esi(group_id: int):
 
 
 def _sync_eve_item_type_via_esi(type_id: int):
-    payload = _esi_universe_client().Universe.GetUniverseTypesTypeId(
-        type_id=type_id
-    ).result()
+    payload = (
+        _esi_universe_client().Universe.GetUniverseTypesTypeId(type_id=type_id).result()
+    )
     group = None
     group_id = _normalize_int(_esi_value(payload, "group_id"))
     if group_id:
@@ -231,7 +230,9 @@ def _ensure_eve_item_types_via_esi(type_ids) -> None:
         return
 
     existing_type_ids = set(
-        EveItemType.objects.filter(type_id__in=missing_type_ids).values_list("type_id", flat=True)
+        EveItemType.objects.filter(type_id__in=missing_type_ids).values_list(
+            "type_id", flat=True
+        )
     )
     for type_id in sorted(missing_type_ids - existing_type_ids):
         try:
@@ -350,11 +351,13 @@ def _fetch_contract_items_from_esi(
     last_error: Exception | None = None
     for candidate in tokens:
         try:
-            items = client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
-                corporation_id=corporation_id,
-                contract_id=contract_id,
-                token=candidate,
-            ).results(force_refresh=force_refresh)
+            items = (
+                client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
+                    corporation_id=corporation_id,
+                    contract_id=contract_id,
+                    token=candidate,
+                ).results(force_refresh=force_refresh)
+            )
             return list(items), candidate
         except HTTPClientError as exc:
             if getattr(exc, "status_code", None) == 404:
@@ -575,7 +578,9 @@ def _sync_single_corporate_contract_item_via_esi(
             "error": "deleted",
         }
 
-    existing_items_exist = CorporateContractItem.objects.filter(contract_id=contract.id).exists()
+    existing_items_exist = CorporateContractItem.objects.filter(
+        contract_id=contract.id
+    ).exists()
     tokens = _get_corporation_contract_tokens(corporation_id)
     if not tokens:
         raise RuntimeError(
@@ -650,7 +655,9 @@ def _sync_single_corporate_contract_item_via_esi(
     }
 
 
-def _sync_corporate_contracts_via_esi(corporation_id: int, *, force_refresh: bool = False) -> dict:
+def _sync_corporate_contracts_via_esi(
+    corporation_id: int, *, force_refresh: bool = False
+) -> dict:
     logger.info(
         "Starting ESI contract sync for corporation %s (force_refresh=%s)",
         corporation_id,
@@ -809,7 +816,9 @@ def _sync_corporate_contracts_via_esi(corporation_id: int, *, force_refresh: boo
         EveName.objects.create_bulk_from_esi(eve_name_ids)
 
     existing_contract_ids = set(
-        CorporateContract.objects.filter(corporation=audit_corp).values_list("contract_id", flat=True)
+        CorporateContract.objects.filter(corporation=audit_corp).values_list(
+            "contract_id", flat=True
+        )
     )
     existing_item_contract_ids = set(
         CorporateContractItem.objects.filter(contract__corporation=audit_corp)
@@ -844,8 +853,12 @@ def _sync_corporate_contracts_via_esi(corporation_id: int, *, force_refresh: boo
             assignee_name_id=_normalize_int(_esi_value(payload, "assignee_id")),
             issuer_id=_normalize_int(_esi_value(payload, "issuer_id")),
             issuer_name_id=_normalize_int(_esi_value(payload, "issuer_id")),
-            issuer_corporation_id=_normalize_int(_esi_value(payload, "issuer_corporation_id")),
-            issuer_corporation_name_id=_normalize_int(_esi_value(payload, "issuer_corporation_id")),
+            issuer_corporation_id=_normalize_int(
+                _esi_value(payload, "issuer_corporation_id")
+            ),
+            issuer_corporation_name_id=_normalize_int(
+                _esi_value(payload, "issuer_corporation_id")
+            ),
             availability=str(_esi_value(payload, "availability", "") or ""),
             buyout=_esi_value(payload, "buyout"),
             collateral=_esi_value(payload, "collateral"),
@@ -925,8 +938,14 @@ def _sync_corporate_contracts_via_esi(corporation_id: int, *, force_refresh: boo
         logger.debug("Updated %s contracts", len(contracts_to_update))
 
     if deleted_contract_pks:
-        deleted_count = CorporateContractItem.objects.filter(contract_id__in=deleted_contract_pks).delete()
-        logger.debug("Deleted items for %s deleted contracts: %s", len(deleted_contract_pks), deleted_count)
+        deleted_count = CorporateContractItem.objects.filter(
+            contract_id__in=deleted_contract_pks
+        ).delete()
+        logger.debug(
+            "Deleted items for %s deleted contracts: %s",
+            len(deleted_contract_pks),
+            deleted_count,
+        )
 
     logger.info("Starting item sync for %s contracts", len(contracts_by_id))
     item_result = _sync_corporate_contract_items_via_esi(
@@ -938,7 +957,9 @@ def _sync_corporate_contracts_via_esi(corporation_id: int, *, force_refresh: boo
     )
 
     contract_sync_time = timezone.now()
-    if not _save_optional_model_field(audit_corp, "last_update_contracts", contract_sync_time):
+    if not _save_optional_model_field(
+        audit_corp, "last_update_contracts", contract_sync_time
+    ):
         logger.debug(
             "Skipping CorporationAudit contract timestamp update for corporation %s: no concrete last_update_contracts field.",
             corporation_id,
@@ -962,7 +983,9 @@ def _sync_corporate_contracts_via_esi(corporation_id: int, *, force_refresh: boo
         "items_synced": item_result["items_synced"],
         "contracts_with_items": item_result["contracts_with_items"],
         "contracts_without_items": item_result["contracts_without_items"],
-        "contracts_reused_existing_items": item_result["contracts_reused_existing_items"],
+        "contracts_reused_existing_items": item_result[
+            "contracts_reused_existing_items"
+        ],
         "contracts_deferred": item_result["contracts_deferred"],
         "item_failures": item_result["failures"],
         "item_rate_limit": item_result["rate_limit"],
@@ -985,111 +1008,21 @@ def sync_corporate_contracts_from_esi(
     )
 
 
-def _resolve_corporate_contract_pks(corporation_id: int, identifiers: list[int] | None = None) -> list[int]:
-    raw_ids = sorted({int(identifier) for identifier in (identifiers or []) if identifier})
+def _resolve_corporate_contract_pks(
+    corporation_id: int, identifiers: list[int] | None = None
+) -> list[int]:
+    raw_ids = sorted(
+        {int(identifier) for identifier in (identifiers or []) if identifier}
+    )
     if not raw_ids:
         return []
 
-    rows = _corporation_contract_queryset(corporation_id).filter(
-        Q(pk__in=raw_ids) | Q(contract_id__in=raw_ids)
-    ).values_list("id", flat=True)
+    rows = (
+        _corporation_contract_queryset(corporation_id)
+        .filter(Q(pk__in=raw_ids) | Q(contract_id__in=raw_ids))
+        .values_list("id", flat=True)
+    )
     return sorted({int(contract_pk) for contract_pk in rows})
-
-
-def _auto_clear_claims_for_matched_contracts(matched_results: dict, candidate_contract_pks: set[int]) -> dict:
-    eligible_results = {
-        int(contract_pk): result
-        for contract_pk, result in matched_results.items()
-        if int(contract_pk) in candidate_contract_pks
-        and getattr(result, "match_status", None) == "matched"
-        and getattr(result, "matched_fitting_id", None)
-    }
-    if not eligible_results:
-        return {"checked": 0, "cleared": 0, "skipped": 0}
-
-    already_cleared = set(
-        FittingClaimAutoClearance.objects.filter(
-            contract_id__in=eligible_results.keys(),
-            quantity__gt=0,
-        )
-        .values_list("contract_id", flat=True)
-    )
-    contract_rows = list(
-        CorporateContract.objects.filter(
-            pk__in=[contract_pk for contract_pk in eligible_results.keys() if contract_pk not in already_cleared],
-            status__iexact="outstanding",
-        )
-        .values("id", "contract_id", "issuer_name__eve_id")
-    )
-    if not contract_rows:
-        return {"checked": len(eligible_results), "cleared": 0, "skipped": len(eligible_results)}
-
-    issuer_eve_ids = {
-        int(row["issuer_name__eve_id"])
-        for row in contract_rows
-        if row.get("issuer_name__eve_id")
-    }
-    user_by_issuer_eve_id = {
-        int(character_id): int(user_id)
-        for character_id, user_id in CharacterOwnership.objects.filter(
-            character__character_id__in=issuer_eve_ids
-        ).values_list("character__character_id", "user_id")
-    }
-
-    cleared = 0
-    skipped = len(already_cleared)
-    for row in contract_rows:
-        contract_pk = int(row["id"])
-        issuer_eve_id = row.get("issuer_name__eve_id")
-        user_id = user_by_issuer_eve_id.get(int(issuer_eve_id)) if issuer_eve_id else None
-        result = eligible_results.get(contract_pk)
-        fitting_id = int(getattr(result, "matched_fitting_id", 0) or 0) if result else 0
-        if not user_id or not fitting_id:
-            skipped += 1
-            continue
-
-        with transaction.atomic():
-            clearance = (
-                FittingClaimAutoClearance.objects.select_for_update()
-                .filter(contract_id=contract_pk)
-                .first()
-            )
-
-            claim = (
-                FittingClaim.objects.select_for_update()
-                .filter(user_id=user_id, fitting_id=fitting_id, quantity__gt=0)
-                .first()
-            )
-            plan = plan_claim_clearance(
-                getattr(clearance, "quantity", None),
-                getattr(claim, "quantity", None),
-            )
-            if plan["status"] != "clear":
-                skipped += 1
-                continue
-
-            if plan["delete_claim"]:
-                claim.delete()
-            else:
-                claim.quantity = int(plan["remaining_claim_quantity"])
-                claim.save(update_fields=["quantity"])
-
-            if clearance is None:
-                FittingClaimAutoClearance.objects.create(
-                    contract_id=contract_pk,
-                    user_id=user_id,
-                    fitting_id=fitting_id,
-                    quantity=1,
-                )
-            else:
-                clearance.user_id = user_id
-                clearance.fitting_id = fitting_id
-                clearance.quantity = 1
-                clearance.save(update_fields=["user", "fitting", "quantity"])
-            cleared += 1
-
-    checked = len(eligible_results)
-    return {"checked": checked, "cleared": cleared, "skipped": max(checked - cleared, skipped)}
 
 
 def _match_imported_contracts(
@@ -1098,10 +1031,13 @@ def _match_imported_contracts(
     created_contract_pks: list[int],
     refreshed_contract_identifiers: list[int] | None = None,
     chunk_size: int = 250,
-    auto_clear_claims: bool = True,
 ) -> dict:
-    created_pk_set = {int(contract_pk) for contract_pk in created_contract_pks if contract_pk}
-    refreshed_pk_set = set(_resolve_corporate_contract_pks(corporation_id, refreshed_contract_identifiers))
+    created_pk_set = {
+        int(contract_pk) for contract_pk in created_contract_pks if contract_pk
+    }
+    refreshed_pk_set = set(
+        _resolve_corporate_contract_pks(corporation_id, refreshed_contract_identifiers)
+    )
     target_contract_pks = set(created_pk_set)
     target_contract_pks.update(refreshed_pk_set)
 
@@ -1116,7 +1052,9 @@ def _match_imported_contracts(
     target_contract_pks.update(int(contract_pk) for contract_pk in unresolved_contracts)
     eligible_target_contract_pks = {
         int(contract_pk)
-        for contract_pk in eligible_contracts.filter(pk__in=target_contract_pks).values_list("id", flat=True)
+        for contract_pk in eligible_contracts.filter(
+            pk__in=target_contract_pks
+        ).values_list("id", flat=True)
     }
     skipped_review_locked = len(target_contract_pks - eligible_target_contract_pks)
 
@@ -1137,7 +1075,6 @@ def _match_imported_contracts(
             "created_contract_matches": 0,
             "refreshed_contract_matches": 0,
             "skipped_review_locked": skipped_review_locked,
-            "claim_clearance": {"checked": 0, "cleared": 0, "skipped": 0},
         }
 
     matched = 0
@@ -1147,30 +1084,37 @@ def _match_imported_contracts(
         matched_results.update(match_contracts(batch, persist=True))
         matched += len(batch)
 
-    created_count = sum(1 for contract_pk in filtered_contract_pks if contract_pk in created_pk_set)
-    refreshed_count = sum(1 for contract_pk in filtered_contract_pks if contract_pk in refreshed_pk_set)
-    claim_clearance = {"checked": 0, "cleared": 0, "skipped": 0}
-    if auto_clear_claims:
-        claim_clearance = _auto_clear_claims_for_matched_contracts(matched_results, set(filtered_contract_pks))
+    created_count = sum(
+        1 for contract_pk in filtered_contract_pks if contract_pk in created_pk_set
+    )
+    refreshed_count = sum(
+        1 for contract_pk in filtered_contract_pks if contract_pk in refreshed_pk_set
+    )
     return {
         "matched": matched,
         "created_contract_matches": created_count,
         "refreshed_contract_matches": refreshed_count,
         "skipped_review_locked": skipped_review_locked,
-        "claim_clearance": claim_clearance,
     }
 
 
 @shared_task(bind=True)
-def sync_fitting_requests(self, default_requested: int = 0, chunk_size: int = 1000) -> dict:
+def sync_fitting_requests(
+    self, default_requested: int = 0, chunk_size: int = 1000
+) -> dict:
     missing_ids = list(
-        Fitting.objects.filter(subsidy_request__isnull=True).values_list("id", flat=True)
+        Fitting.objects.filter(subsidy_request__isnull=True).values_list(
+            "id", flat=True
+        )
     )
     total_missing = len(missing_ids)
     if not total_missing:
         return {"created": 0, "missing": 0}
 
-    objs = [FittingRequest(fitting_id=fid, requested=default_requested) for fid in missing_ids]
+    objs = [
+        FittingRequest(fitting_id=fid, requested=default_requested)
+        for fid in missing_ids
+    ]
 
     created = 0
     with transaction.atomic():
@@ -1181,6 +1125,7 @@ def sync_fitting_requests(self, default_requested: int = 0, chunk_size: int = 10
 
     return {"created": created, "missing": total_missing}
 
+
 @shared_task(bind=True)
 def import_corporate_contract_reviews(
     self,
@@ -1190,7 +1135,6 @@ def import_corporate_contract_reviews(
     corptools_force_refresh: bool | None = None,
     match_contracts_on_import: bool = True,
     match_chunk_size: int = 250,
-    auto_clear_claims: bool = True,
 ) -> dict:
     """Imports contract subsidies idempotently; refreshes contracts optionally; exempts qualifying records"""
     corporation_id = _effective_corporation_id(corporation_id)
@@ -1220,7 +1164,6 @@ def import_corporate_contract_reviews(
     created = 0
     created_contract_pks: list[int] = []
 
-
     existing_ids = set(
         CorporateContractSubsidy.objects.filter(
             contract_id__in=qs.values_list("id", flat=True)
@@ -1242,12 +1185,16 @@ def import_corporate_contract_reviews(
 
         if len(to_create) >= chunk_size:
             with transaction.atomic():
-                CorporateContractSubsidy.objects.bulk_create(to_create, ignore_conflicts=True)
+                CorporateContractSubsidy.objects.bulk_create(
+                    to_create, ignore_conflicts=True
+                )
             to_create.clear()
 
     if to_create:
         with transaction.atomic():
-            CorporateContractSubsidy.objects.bulk_create(to_create, ignore_conflicts=True)
+            CorporateContractSubsidy.objects.bulk_create(
+                to_create, ignore_conflicts=True
+            )
 
     now = timezone.now()
     to_exempt = CorporateContractSubsidy.objects.filter(
@@ -1257,23 +1204,27 @@ def import_corporate_contract_reviews(
         contract__date_expired__gt=now,
     ).only("id")
     if to_exempt.exists():
-        CorporateContractSubsidy.objects.filter(id__in=to_exempt.values_list("id", flat=True)).update(exempt=True)
+        CorporateContractSubsidy.objects.filter(
+            id__in=to_exempt.values_list("id", flat=True)
+        ).update(exempt=True)
 
     match_result = {
         "matched": 0,
         "created_contract_matches": 0,
         "refreshed_contract_matches": 0,
         "skipped_review_locked": 0,
-        "claim_clearance": {"checked": 0, "cleared": 0, "skipped": 0},
     }
     if match_contracts_on_import:
-        refreshed_contract_identifiers = refresh_result.get("contract_ids") if isinstance(refresh_result, dict) else []
+        refreshed_contract_identifiers = (
+            refresh_result.get("contract_ids")
+            if isinstance(refresh_result, dict)
+            else []
+        )
         match_result = _match_imported_contracts(
             corporation_id=corporation_id,
             created_contract_pks=created_contract_pks,
             refreshed_contract_identifiers=refreshed_contract_identifiers,
             chunk_size=match_chunk_size,
-            auto_clear_claims=auto_clear_claims,
         )
 
     return {
@@ -1284,6 +1235,7 @@ def import_corporate_contract_reviews(
         "contract_matching": match_result,
     }
 
+
 @shared_task(bind=True)
 def refresh_subsidy_item_prices(self) -> dict:
     try:
@@ -1292,6 +1244,7 @@ def refresh_subsidy_item_prices(self) -> dict:
     except Exception as e:
         logger.exception("Failed to queue price update: %s", e)
         return {"queued": False, "error": str(e)}
+
 
 @shared_task
 def seed_all_types_into_subsidy(chunk_size: int = 5000) -> dict:
@@ -1311,17 +1264,28 @@ def seed_all_types_into_subsidy(chunk_size: int = 5000) -> dict:
 
     ids = list(EveType.objects.order_by("id").values_list("id", flat=True))
     for i in range(0, len(ids), chunk_size):
-        batch_ids = ids[i:i + chunk_size]
+        batch_ids = ids[i : i + chunk_size]
         existing = set(
-            SubsidyItemPrice.objects.filter(eve_type_id__in=batch_ids).values_list("eve_type_id", flat=True)
+            SubsidyItemPrice.objects.filter(eve_type_id__in=batch_ids).values_list(
+                "eve_type_id", flat=True
+            )
         )
-        to_create = [SubsidyItemPrice(eve_type_id=tid, buy=0, sell=0) for tid in batch_ids if tid not in existing]
+        to_create = [
+            SubsidyItemPrice(eve_type_id=tid, buy=0, sell=0)
+            for tid in batch_ids
+            if tid not in existing
+        ]
         skipped += len(batch_ids) - len(to_create)
         if to_create:
             with transaction.atomic():
                 SubsidyItemPrice.objects.bulk_create(to_create, ignore_conflicts=True)
             created += len(to_create)
-            logger.debug("Seeded %s rows (progress: %s/%s)", len(to_create), min(i + chunk_size, len(ids)), len(ids))
+            logger.debug(
+                "Seeded %s rows (progress: %s/%s)",
+                len(to_create),
+                min(i + chunk_size, len(ids)),
+                len(ids),
+            )
 
     logger.info("Seeding complete. Created=%s, Skipped=%s", created, skipped)
     return {"created": created, "skipped": skipped}

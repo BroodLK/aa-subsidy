@@ -1,17 +1,23 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from decimal import Decimal
-from typing import Iterable
 
-from django.db.models import DecimalField, ExpressionWrapper, F, OuterRef, Subquery, Sum, Value
+from django.db.models import (
+    DecimalField,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Subquery,
+    Sum,
+    Value,
+)
 from django.db.models.functions import Coalesce
-
 from eveuniverse.models import EveType
 from fittings.models import Fitting, FittingItem
 
 from ..helpers.db import Ceil, Round
 from ..models import SubsidyConfig, SubsidyItemPrice
-
 
 DEFAULT_ROUNDING_INCREMENT = 250_000
 
@@ -35,7 +41,9 @@ def get_fitting_pricing_map(fit_ids: Iterable[int]) -> dict[int, dict[str, objec
     cfg = get_active_pricing_config()
     price_field = "sell" if cfg["basis"] == "sell" else "buy"
     incr_value = Decimal(str(cfg["incr"] or DEFAULT_ROUNDING_INCREMENT))
-    safe_incr_value = incr_value if incr_value != 0 else Decimal(str(DEFAULT_ROUNDING_INCREMENT))
+    safe_incr_value = (
+        incr_value if incr_value != 0 else Decimal(str(DEFAULT_ROUNDING_INCREMENT))
+    )
 
     dec_0 = DecimalField(max_digits=30, decimal_places=0)
     dec_2 = DecimalField(max_digits=30, decimal_places=2)
@@ -48,7 +56,9 @@ def get_fitting_pricing_map(fit_ids: Iterable[int]) -> dict[int, dict[str, objec
                 F("quantity")
                 * Coalesce(
                     Subquery(
-                        SubsidyItemPrice.objects.filter(eve_type_id=OuterRef("type_id")).values(price_field)[:1],
+                        SubsidyItemPrice.objects.filter(
+                            eve_type_id=OuterRef("type_id")
+                        ).values(price_field)[:1],
                         output_field=dec_2,
                     ),
                     Value(Decimal("0"), output_field=dec_2),
@@ -82,7 +92,9 @@ def get_fitting_pricing_map(fit_ids: Iterable[int]) -> dict[int, dict[str, objec
     )
 
     ship_basis_fit = Subquery(
-        SubsidyItemPrice.objects.filter(eve_type_id=OuterRef("ship_type_type_id")).values(price_field)[:1],
+        SubsidyItemPrice.objects.filter(
+            eve_type_id=OuterRef("ship_type_type_id")
+        ).values(price_field)[:1],
         output_field=dec_2,
     )
     ship_vol_fit = Subquery(
@@ -95,7 +107,10 @@ def get_fitting_pricing_map(fit_ids: Iterable[int]) -> dict[int, dict[str, objec
     round_items = ExpressionWrapper(
         Ceil(
             ExpressionWrapper(
-                Coalesce(Subquery(items_basis_fit, output_field=dec_2), Value(Decimal("0"), output_field=dec_2))
+                Coalesce(
+                    Subquery(items_basis_fit, output_field=dec_2),
+                    Value(Decimal("0"), output_field=dec_2),
+                )
                 / Value(safe_incr_value, output_field=dec_2),
                 output_field=dec_2,
             ),
@@ -118,7 +133,10 @@ def get_fitting_pricing_map(fit_ids: Iterable[int]) -> dict[int, dict[str, objec
     )
     fit_basis_total = ExpressionWrapper(round_items + round_ship, output_field=dec_2)
     fit_total_vol = ExpressionWrapper(
-        Coalesce(Subquery(items_volume_fit, output_field=dec_4), Value(Decimal("0"), output_field=dec_4))
+        Coalesce(
+            Subquery(items_volume_fit, output_field=dec_4),
+            Value(Decimal("0"), output_field=dec_4),
+        )
         + Coalesce(ship_vol_fit, Value(Decimal("0"), output_field=dec_4)),
         output_field=dec_4,
     )
