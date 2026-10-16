@@ -143,3 +143,16 @@ DEFAULT_FROM_EMAIL = ""
 #######################################
 # Add any custom settings below here. #
 #######################################
+from unittest.mock import MagicMock
+import django_redis
+mock_redis = MagicMock()
+mock_redis.info.return_value = {"redis_version": "7.0.0"}
+django_redis.get_redis_connection = MagicMock(return_value=mock_redis)
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "unique-snowflake",
+    }
+}
+SESSION_ENGINE = "django.contrib.sessions.backends.db"

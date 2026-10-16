@@ -177,7 +177,7 @@ repos:
         name: PyUpgrade
         description: Upgrade syntax to newer versions of Python.
         args:
-          - --py310-plus  # Minimum required Python version for AA. Update as needed.
+          - --py311-plus  # Minimum required Python version for AA. Update as needed.
 
   - repo: https://github.com/pycqa/flake8
     rev: d93590f5be797aabb60e3b09f2f52dddb02f349f  # frozen: 7.3.0
@@ -216,7 +216,7 @@ repos:
         name: Black
         description: Format Python code.
         args:
-          - --target-version=py310  # Minimum required Python version for AA. Update as needed.
+          - --target-version=py311  # Minimum required Python version for AA. Update as needed.
 
   - repo: https://github.com/asottile/blacken-docs
     rev: dda8db18cfc68df532abf33b185ecd12d5b7b326  # frozen: 1.20.0
@@ -227,7 +227,7 @@ repos:
         additional_dependencies:
           - black==26.5.1  # https://github.com/psf/black/releases/latest
         args:
-          - --target-version=py310  # Minimum required Python version for AA. Update as needed.
+          - --target-version=py311  # Minimum required Python version for AA. Update as needed.
 
   - repo: https://github.com/tox-dev/tox-ini-fmt
     rev: 241ced4140307006cfd8b2b9ccfd43b1139cfe4a  # frozen: 1.9.0

@@ -64,6 +64,7 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
     ).filter(
         contract__date_issued__gte=start,
         contract__date_issued__lte=end,
+        paid=False,
     )
     if corporation_id is not None:
         base_subsidies = base_subsidies.filter(
@@ -174,11 +175,30 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
         # Simplified doctrine display
         score = float(result.score or 0) if result else 0
         close_match_threshold = float(cfg_model.close_match_threshold or 70.0)
+        show_close_matches = bool(getattr(cfg_model, "show_close_matches", True))
         is_manual_accept = bool(result and result.match_source == "manual_accept")
+        is_forced = bool(result and result.match_source == "forced")
+        is_learned_rule = bool(result and result.match_source == "learned_rule")
+        is_already_reviewed = bool(contract["aasubsidy_meta__review_status"] in (1, -1))
         is_ambiguous = bool(
             result
             and any(issue.get("code") == "ambiguous_match" for issue in result.warnings)
         )
+
+        # Skip contracts that do not belong on the review board
+        if not (
+            is_forced
+            or is_manual_accept
+            or is_learned_rule
+            or is_already_reviewed
+            or is_ambiguous
+        ):
+            if selected_name == "No Match" or not result:
+                continue
+            if score < close_match_threshold:
+                continue
+            if not show_close_matches and score < 100.0:
+                continue
         if not result or selected_name == "No Match":
             doctrine_html = '<div class="text-muted">No Match</div>'
         elif is_manual_accept:

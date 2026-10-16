@@ -55,9 +55,16 @@ def apply_contract_exclusions(qs: QuerySet, cfg) -> QuerySet:
         getattr(cfg, "ignored_contract_title_patterns", "")
     )
     ignore_zero_isk = bool(getattr(cfg, "ignore_zero_isk_contracts", False))
+    deleted_check = bool(getattr(cfg, "deleted_check", False))
+
+    # Exclude non-item-exchange contract types (e.g. courier, auction, loan)
+    qs = qs.exclude(contract_type__in=["courier", "auction", "loan"])
 
     if ignore_zero_isk:
         qs = qs.exclude(price__lte=0)
+
+    if deleted_check:
+        qs = qs.exclude(status__in=["deleted", "cancelled"])
 
     if patterns:
         exclude_q = Q()

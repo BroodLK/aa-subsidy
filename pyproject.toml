@@ -16,7 +16,7 @@ license = { file = "LICENSE" }
 authors = [
     { name = "BioBrute", email = "BioBrute@figl.us" },
 ]
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.11"
 classifiers = [
     "Environment :: Web Environment",
     "Framework :: Django",
@@ -27,7 +27,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Internet :: WWW/HTTP",

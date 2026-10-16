@@ -6,3 +6,363 @@
 [02/Oct/2026 15:36:32] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
 [02/Oct/2026 15:36:44] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
 [02/Oct/2026 15:36:44] WARNING [esi.aiopenapi3.plugins:29] Unable to set ship_type_id as not required in UniverseBloodlinesGet schema: list.remove(x): x not in list
+[13/Oct/2026 15:24:33] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:24:35] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:24:37] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:36:11] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:36:14] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:36:16] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:47:36] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:47:38] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
+[13/Oct/2026 15:47:40] ERROR [allianceauth.authentication.task_statistics.helpers:44] Failed to establish a connection with Redis. This EventSeries object is disabled.
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 378, in connect
+    sock = self.retry.call_with_retry(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\retry.py", line 62, in call_with_retry
+    return do()
+           ^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 379, in <lambda>
+    lambda: self._connect(), lambda error: self.disconnect(error)
+            ^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 764, in _connect
+    raise err
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 752, in _connect
+    sock.connect(socket_address)
+ConnectionRefusedError: [WinError 10061] No connection could be made because the target machine actively refused it
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\allianceauth\authentication\task_statistics\helpers.py", line 41, in get_redis_client_or_stub
+    if not redis.ping():
+           ^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\commands\core.py", line 1212, in ping
+    return self.execute_command("PING", **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 605, in execute_command
+    return self._execute_command(*args, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\client.py", line 611, in _execute_command
+    conn = self.connection or pool.get_connection()
+                              ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\utils.py", line 183, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 1483, in get_connection
+    connection.connect()
+  File "C:\Users\brood\PycharmProjects\autosrp\.venv\Lib\site-packages\redis\connection.py", line 384, in connect
+    raise ConnectionError(self._error_message(e))
+redis.exceptions.ConnectionError: Error 10061 connecting to 127.0.0.1:6379. No connection could be made because the target machine actively refused it.
