@@ -49,7 +49,9 @@ def _match_source_label(source: str) -> str:
     }.get(source, source.replace("_", " ").title())
 
 
-def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = None):
+def reviewable_contracts(
+    start: datetime | None, end: datetime, corporation_id: int | None = None
+):
     cfg_model = SubsidyConfig.active()
     cfg = get_active_pricing_config()
     if corporation_id is None:
@@ -62,10 +64,11 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
         "contract",
         "forced_fitting",
     ).filter(
-        contract__date_issued__gte=start,
         contract__date_issued__lte=end,
         paid=False,
     )
+    if start is not None:
+        base_subsidies = base_subsidies.filter(contract__date_issued__gte=start)
     if corporation_id is not None:
         base_subsidies = base_subsidies.filter(
             contract__corporation__corporation__corporation_id=corporation_id
@@ -79,6 +82,14 @@ def reviewer_table(start: datetime, end: datetime, corporation_id: int | None = 
             corporation__corporation__corporation_id=corporation_id
         )
     base_contracts = apply_contract_exclusions(base_contracts, cfg_model)
+    return base_contracts
+
+
+def reviewer_table(
+    start: datetime | None, end: datetime, corporation_id: int | None = None
+):
+    cfg_model = SubsidyConfig.active()
+    base_contracts = reviewable_contracts(start, end, corporation_id)
 
     contracts = list(
         base_contracts.select_related(

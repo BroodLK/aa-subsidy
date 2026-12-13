@@ -27,7 +27,7 @@ from ..contracts.matching import (
     match_contract,
 )
 from ..contracts.pricing import get_fitting_pricing_map
-from ..contracts.reviews import reviewer_table
+from ..contracts.reviews import reviewable_contracts, reviewer_table
 from ..contracts.summaries import (
     claimed_multibuy_summary,
     doctrine_insights,
@@ -511,7 +511,16 @@ class ReviewerView(PermissionRequiredMixin, TemplateView):
         end = timezone.now()
         start = end - timedelta(days=30)
         cfg = SubsidyConfig.active()
-        ctx["contracts"] = reviewer_table(start, end, corporation_id=cfg.corporation_id)
+        show_all = self.request.GET.get("all_unresolved") == "1"
+        ctx["show_all_unresolved"] = show_all
+        ctx["has_older_unpaid"] = (
+            reviewable_contracts(None, end, corporation_id=cfg.corporation_id)
+            .filter(date_issued__lt=start)
+            .exists()
+        )
+        ctx["contracts"] = reviewer_table(
+            None if show_all else start, end, corporation_id=cfg.corporation_id
+        )
         ctx["all_fits"] = Fitting.objects.only("id", "name").order_by("name")
         ctx["close_match_threshold"] = float(cfg.close_match_threshold)
         if self.request.user.is_authenticated:

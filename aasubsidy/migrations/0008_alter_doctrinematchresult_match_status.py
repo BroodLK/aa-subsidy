@@ -6,13 +6,21 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('aasubsidy', '0007_fittingclaimautoclearance'),
+        ("aasubsidy", "0007_fittingclaimautoclearance"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='doctrinematchresult',
-            name='match_status',
-            field=models.CharField(choices=[('matched', 'Matched'), ('needs_review', 'Needs Review'), ('no_match', 'No Match')], default='needs_review', max_length=20),
+            model_name="doctrinematchresult",
+            name="match_status",
+            field=models.CharField(
+                choices=[
+                    ("matched", "Matched"),
+                    ("needs_review", "Needs Review"),
+                    ("no_match", "No Match"),
+                ],
+                default="needs_review",
+                max_length=20,
+            ),
         ),
     ]

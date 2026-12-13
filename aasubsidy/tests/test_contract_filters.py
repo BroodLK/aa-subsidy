@@ -1,4 +1,11 @@
 from datetime import timedelta
+
+from allianceauth.eveonline.models import EveCorporationInfo
+from corptools.models import (
+    CorporateContract,
+    CorporationAudit,
+    EveName,
+)
 from django.test import TestCase
 from django.utils import timezone
 
@@ -10,12 +17,7 @@ from aasubsidy.contracts.filters import (
     wildcard_pattern_to_regex,
 )
 from aasubsidy.models import SubsidyConfig
-from corptools.models import (
-    CorporateContract,
-    CorporationAudit,
-    EveName,
-)
-from allianceauth.eveonline.models import EveCorporationInfo
+
 LocationModel = CorporateContract._meta.get_field("start_location_name").related_model
 SolarSystemModel = LocationModel._meta.get_field("system").related_model
 
@@ -71,9 +73,13 @@ class TestContractFilters(TestCase):
         )
         audit = CorporationAudit.objects.create(corporation=corp)
         now = timezone.now()
-        name = EveName.objects.create(eve_id=90001, name="Test Pilot", category="character")
-        loc = LocationModel.objects.create(location_id=60003760, location_name="Jita IV-4")
-        
+        name = EveName.objects.create(
+            eve_id=90001, name="Test Pilot", category="character"
+        )
+        loc = LocationModel.objects.create(
+            location_id=60003760, location_name="Jita IV-4"
+        )
+
         def _make_c(cid, **kwargs):
             defaults = {
                 "id": f"10001_{cid}",
@@ -110,7 +116,12 @@ class TestContractFilters(TestCase):
 
         c_item = _make_c(1, contract_type="item_exchange", title="Doctrine Fit")
         c_courier = _make_c(2, contract_type="courier", title="Freight Haul")
-        c_deleted = _make_c(3, contract_type="item_exchange", status="deleted", title="Cancelled Contract")
+        c_deleted = _make_c(
+            3,
+            contract_type="item_exchange",
+            status="deleted",
+            title="Cancelled Contract",
+        )
         c_zero = _make_c(4, contract_type="item_exchange", price=0, title="Zero ISK")
         c_indy = _make_c(5, contract_type="item_exchange", title="INDY-Freighter")
 
