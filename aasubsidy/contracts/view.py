@@ -27,7 +27,7 @@ from ..contracts.matching import (
     match_contract,
 )
 from ..contracts.pricing import get_fitting_pricing_map
-from ..contracts.reviews import reviewable_contracts, reviewer_table
+from ..contracts.reviews import reviewer_table
 from ..contracts.summaries import (
     claimed_multibuy_summary,
     doctrine_insights,
@@ -513,10 +513,13 @@ class ReviewerView(PermissionRequiredMixin, TemplateView):
         cfg = SubsidyConfig.active()
         show_all = self.request.GET.get("all_unresolved") == "1"
         ctx["show_all_unresolved"] = show_all
-        ctx["has_older_unpaid"] = (
-            reviewable_contracts(None, end, corporation_id=cfg.corporation_id)
-            .filter(date_issued__lt=start, aasubsidy_meta__review_status=0)
-            .exists()
+        older_rows = (
+            reviewer_table(None, start, corporation_id=cfg.corporation_id, pending_before=start)
+            if not show_all else []
+        )
+        ctx["has_older_unpaid"] = any(
+            row["date_issued"] < start and row["status_num"] == 0
+            for row in older_rows
         )
         ctx["contracts"] = reviewer_table(
             None if show_all else start, end, corporation_id=cfg.corporation_id,

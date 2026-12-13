@@ -110,12 +110,14 @@ class ReviewPageTests(TestCase):
         expanded = reviewable_contracts(None, self.now, 10001, pending_before=cutoff)
         self.assertSetEqual(set(expanded.values_list("pk", flat=True)), {old_pending.pk, recent_approved.pk})
 
-    @patch("aasubsidy.contracts.view.reviewer_table", return_value=[])
+    @patch("aasubsidy.contracts.reviews.get_fitting_pricing_map", return_value={})
+    @patch("aasubsidy.contracts.reviews._bulk_display_issuer_names", return_value={})
+    @patch("aasubsidy.contracts.reviews.get_or_match_contracts", return_value={})
     @patch("aasubsidy.contracts.view.timezone.now")
     @patch("aasubsidy.contracts.reviews._effective_corporation_id", side_effect=lambda value: value)
     @patch("aasubsidy.contracts.reviews.get_active_pricing_config", return_value={})
     @patch("aasubsidy.contracts.view.SubsidyConfig.active")
-    def test_rollover_warning_requires_old_unpaid_pending_review(self, active, _pricing, _corp, now, _table):
+    def test_rollover_warning_requires_old_unpaid_pending_review(self, active, _pricing, _corp, now, matches, _names, _fits):
         now.return_value = self.now
         active.return_value = SubsidyConfig(corporation_id=10001, close_match_threshold=70)
         cutoff = self.now - timedelta(days=30)
@@ -133,26 +135,29 @@ class ReviewPageTests(TestCase):
         self.assertFalse(view.get_context_data()["has_older_unpaid"])
 
         pending = self.make_contract(24, cutoff - timedelta(seconds=1))
+        self.assertFalse(view.get_context_data()["has_older_unpaid"])
+        matches.return_value = {int(pending.pk): SimpleNamespace(
+            matched_fitting_id=None, matched_fitting_name="Fit", evidence={},
+            match_source="auto", match_status="matched", score=100,
+            warnings=[], hard_failures=[],
+        )}
         self.assertTrue(view.get_context_data()["has_older_unpaid"])
         CorporateContractSubsidy.objects.filter(contract=pending).update(review_status=1)
         self.assertFalse(view.get_context_data()["has_older_unpaid"])
 
     @patch("aasubsidy.contracts.view.Fitting.objects")
     @patch("aasubsidy.contracts.view.reviewer_table", return_value=[])
-    @patch("aasubsidy.contracts.view.reviewable_contracts")
     @patch("aasubsidy.contracts.view.SubsidyConfig.active")
     @patch("aasubsidy.contracts.view.timezone.now")
-    def test_view_switches_between_recent_and_all(self, now, active, query, table, fits):
+    def test_view_switches_between_recent_and_all(self, now, active, table, fits):
         now.return_value = self.now
         active.return_value = SimpleNamespace(corporation_id=10001, close_match_threshold=70)
-        query.return_value.filter.return_value.exists.return_value = True
         for path, expected_start in (("/", self.now - timedelta(days=30)), ("/?all_unresolved=1", None)):
             request = RequestFactory().get(path)
             request.user = SimpleNamespace(is_authenticated=False)
             view = ReviewerView()
             view.setup(request)
             context = view.get_context_data()
-            self.assertTrue(context["has_older_unpaid"])
+            self.assertFalse(context["has_older_unpaid"])
             self.assertEqual(context["show_all_unresolved"], expected_start is None)
             table.assert_called_with(expected_start, self.now, corporation_id=10001, pending_before=self.now - timedelta(days=30) if expected_start is None else None)
-        query.return_value.filter.assert_called_with(date_issued__lt=self.now - timedelta(days=30), aasubsidy_meta__review_status=0)

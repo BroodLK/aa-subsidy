@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db import models
 from django.db.models import Max, Q
-from django.http import JsonResponse
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic import TemplateView
@@ -140,49 +140,7 @@ class DoctrineRequestsAdminView(PermissionRequiredMixin, TemplateView):
                 messages.success(request, "Location removed.")
             return redirect(f"{reverse('aasubsidy:doctrine_admin')}?system_id={sid}")
 
-        doctrine_name = request.POST.get("doctrine_name") or ""
-        system_id = request.POST.get("system_id")
-        try:
-            value = int(request.POST.get("requested") or "0")
-        except ValueError:
-            value = 0
-
-        if not doctrine_name or not system_id:
-            messages.error(request, "Missing doctrine name or system.")
-            return redirect(reverse("aasubsidy:doctrine_admin"))
-
-        fit_ids = list(
-            Fitting.objects.filter(doctrines__name=doctrine_name).values_list(
-                "id", flat=True
-            )
-        )
-
-        existing = {
-            fr.fitting_id: fr
-            for fr in FittingRequest.objects.filter(
-                fitting_id__in=fit_ids, system_id=system_id
-            )
-        }
-        to_create, to_update = [], []
-        for fid in fit_ids:
-            if fid in existing:
-                fr = existing[fid]
-                if fr.requested != value:
-                    fr.requested = value
-                    to_update.append(fr)
-            else:
-                to_create.append(
-                    FittingRequest(fitting_id=fid, requested=value, system_id=system_id)
-                )
-        if to_create:
-            FittingRequest.objects.bulk_create(to_create, ignore_conflicts=True)
-        if to_update:
-            FittingRequest.objects.bulk_update(to_update, ["requested"])
-        messages.success(
-            request,
-            f"Requested stock set to {value} for doctrine {doctrine_name} in selected system.",
-        )
-        return redirect(f"{reverse('aasubsidy:doctrine_admin')}?system_id={system_id}")
+        return HttpResponseBadRequest("Unknown action.")
 
 
 class DoctrineRequestsDetailView(PermissionRequiredMixin, TemplateView):
