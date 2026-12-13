@@ -918,10 +918,10 @@
 
     // ===== Bulk actions logic (with spinner) =====
     const bulkCheckAll = document.getElementById('bulkCheckAll');
-    const bulkSelectedCountEl = document.getElementById('bulkSelectedCount');
-    const bulkApproveBtn = document.getElementById('bulkApprove');
-    const bulkApproveWithCommentBtn = document.getElementById('bulkApproveWithComment');
-    const bulkDenyBtn = document.getElementById('bulkDeny');
+    const bulkSelectedCountEls = document.querySelectorAll('.bulk-selected-count');
+    const bulkApproveBtns = document.querySelectorAll('.bulk-approve');
+    const bulkApproveWithCommentBtns = document.querySelectorAll('.bulk-approve-with-comment');
+    const bulkDenyBtns = document.querySelectorAll('.bulk-deny');
 
     function bulkRowChecks() {
       return Array.from(document.querySelectorAll('.bulk-row-check'));
@@ -935,7 +935,7 @@
     function updateSelectedCount() {
       const visible = bulkRowChecks().filter(cb => cb.closest('tr')?.style.display !== 'none');
       const checked = visible.filter(cb => cb.checked);
-      if (bulkSelectedCountEl) bulkSelectedCountEl.textContent = String(checked.length);
+      bulkSelectedCountEls.forEach(el => { el.textContent = String(checked.length); });
       if (bulkCheckAll) {
         bulkCheckAll.checked = visible.length > 0 && checked.length === visible.length;
         bulkCheckAll.indeterminate = checked.length > 0 && checked.length < visible.length;
@@ -986,7 +986,7 @@
     });
     updateSelectedCount();
 
-    if (bulkApproveBtn) {
+    bulkApproveBtns.forEach(bulkApproveBtn => {
       bulkApproveBtn.addEventListener('click', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -996,8 +996,8 @@
         await runBulkApprove(ids);
         location.reload();
       });
-    }
-    if (bulkApproveWithCommentBtn) {
+    });
+    bulkApproveWithCommentBtns.forEach(bulkApproveWithCommentBtn => {
       bulkApproveWithCommentBtn.addEventListener('click', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1009,8 +1009,8 @@
         await runBulkApproveWithComment(ids, (comment || '').trim());
         location.reload();
       });
-    }
-    if (bulkDenyBtn) {
+    });
+    bulkDenyBtns.forEach(bulkDenyBtn => {
       bulkDenyBtn.addEventListener('click', async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1023,7 +1023,7 @@
         await runBulkDeny(ids, reason.trim());
         location.reload();
       });
-    }
+    });
 
     hideLoading();
   });

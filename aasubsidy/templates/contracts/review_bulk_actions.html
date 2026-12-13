@@ -1,0 +1,17 @@
+{% load i18n %}
+<div class="d-flex justify-content-between align-items-center {{ spacing }}">
+  <div class="small text-muted">
+    <span class="bulk-selected-count">0</span> {% trans "selected" %}
+  </div>
+  <div class="btn-group btn-group-sm" role="group">
+    <button type="button" class="btn btn-outline-success bulk-approve" {% if not perms.aasubsidy.review_subsidy %}disabled{% endif %}>
+      <i class="fa fa-check text-success me-1"></i>{% trans "Approve Selected" %}
+    </button>
+    <button type="button" class="btn btn-outline-warning bulk-approve-with-comment" {% if not perms.aasubsidy.review_subsidy %}disabled{% endif %}>
+      <i class="fa fa-check-double text-warning me-1"></i>{% trans "Approve + Comment Selected" %}
+    </button>
+    <button type="button" class="btn btn-outline-danger bulk-deny" {% if not perms.aasubsidy.review_subsidy %}disabled{% endif %}>
+      <i class="fa fa-x text-danger me-1"></i>{% trans "Deny Selected" %}
+    </button>
+  </div>
+</div>

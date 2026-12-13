@@ -35,6 +35,7 @@
     </div>
 
     <div class="card-body p-2">
+      {% include "contracts/review_bulk_actions.html" with spacing="mb-3" %}
       <div class="table-responsive">
         <table id="contractsTable" class="table table-sm align-middle mb-0 table-bordered">
           <thead class="table-dark">
@@ -200,22 +201,7 @@
         </table>
       </div>
 
-      <div class="d-flex justify-content-between align-items-center mt-3">
-        <div class="small text-muted">
-          <span id="bulkSelectedCount">0</span> {% trans "selected" %}
-        </div>
-        <div class="btn-group btn-group-sm" role="group">
-          <button id="bulkApprove" type="button" class="btn btn-outline-success" {% if not perms.aasubsidy.review_subsidy %}disabled{% endif %}>
-            <i class="fa fa-check text-success me-1"></i>{% trans "Approve Selected" %}
-          </button>
-          <button id="bulkApproveWithComment" type="button" class="btn btn-outline-warning" {% if not perms.aasubsidy.review_subsidy %}disabled{% endif %}>
-            <i class="fa fa-check-double text-warning me-1"></i>{% trans "Approve + Comment Selected" %}
-          </button>
-          <button id="bulkDeny" type="button" class="btn btn-outline-danger" {% if not perms.aasubsidy.review_subsidy %}disabled{% endif %}>
-            <i class="fa fa-x text-danger me-1"></i>{% trans "Deny Selected" %}
-          </button>
-        </div>
-      </div>
+      {% include "contracts/review_bulk_actions.html" with spacing="mt-3" %}
     </div>
   </div>
 
@@ -290,5 +276,5 @@
         }
     };
 </script>
-<script src="{% static 'aasubsidy/js/review.js' %}?v=20260501-2"></script>
+<script src="{% static 'aasubsidy/js/review.js' %}?v=20260501-3"></script>
 {% endblock %}
