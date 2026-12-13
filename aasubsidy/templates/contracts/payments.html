@@ -1,5 +1,5 @@
 {% extends 'contracts/base.html' %}
-{% load i18n humanize static %}
+{% load aa_i18n i18n humanize l10n static %}
 
 {% block details %}
 <div class="container-xxl py-3">
@@ -16,7 +16,7 @@
     </div>
     <div class="card-body p-2">
       <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0 table-bordered">
+        <table id="paymentsTable" class="table table-sm align-middle mb-0 table-bordered">
           <thead class="table-dark">
             <tr class="text-center">
               <th scope="col">{% trans "Character" %}</th>
@@ -36,7 +36,7 @@
                   <i class="fa fa-copy ms-1 text-secondary"></i>
                 </span>
               </td>
-              <td class="text-end">
+              <td class="text-end" data-order="{{ r.approved_unpaid|unlocalize }}">
                 <div class="text-white">
                   {{ r.approved_unpaid|intcomma }}
                   <span class="copyable" data-copy="{{ r.approved_unpaid }}" title="{% trans 'Click to copy' %}">
@@ -61,8 +61,8 @@
                 {% endif %}
 
               </td>
-              <td class="text-end text-success">{{ r.approved_paid|intcomma }}</td>
-              <td class="text-end fw-semibold">{{ r.total_approved|intcomma }}</td>
+              <td class="text-end text-success" data-order="{{ r.approved_paid|unlocalize }}">{{ r.approved_paid|intcomma }}</td>
+              <td class="text-end fw-semibold" data-order="{{ r.total_approved|unlocalize }}">{{ r.total_approved|intcomma }}</td>
               <td class="text-center">
                   {% if perms.aasubsidy.subsidy_admin %}
                     <button type="button"
@@ -75,10 +75,6 @@
               </td>
             </tr>
             {% endif %}
-            {% empty %}
-            <tr >
-              <td colspan="5" class="text-center text-muted">{% trans "No payment data to display." %}</td>
-            </tr>
             {% endfor %}
           </tbody>
           <tfoot>
@@ -113,4 +109,27 @@
     };
 </script>
 <script src="{% static 'aasubsidy/js/payments.js' %}"></script>
+{% endblock %}
+
+{% block extra_javascript %}
+    {{ block.super }}
+    {% include "bundles/datatables-js-bs5.html" %}
+    {% get_datatables_language_static LANGUAGE_CODE as DT_LANG_PATH %}
+    <script>
+        $(document).ready(() => {
+            $('#paymentsTable').DataTable({
+                language: {url: '{{ DT_LANG_PATH }}'},
+                paging: false,
+                searching: false,
+                info: false,
+                order: [],
+                columnDefs: [{targets: 4, orderable: false}]
+            });
+        });
+    </script>
+{% endblock %}
+
+{% block extra_css %}
+    {{ block.super }}
+    {% include "bundles/datatables-css-bs5.html" %}
 {% endblock %}

@@ -4,6 +4,8 @@ from unittest.mock import patch
 
 from allianceauth.eveonline.models import EveCorporationInfo
 from corptools.models import CorporateContract, CorporationAudit, EveName
+from django.template import Context, Engine
+from django.template.loader import get_template
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
@@ -13,6 +15,21 @@ from aasubsidy.models import CorporateContractSubsidy, SubsidyConfig
 
 
 class ReviewPageTests(TestCase):
+    def test_rollover_notice_distinguishes_expanded_view_from_warning(self):
+        source = get_template("contracts/review.html").template.source
+        notice = source[source.index("  {% if show_all_unresolved %}"):source.index('\n  <div class="card mb-4">')]
+        template = Engine.get_default().from_string("{% load i18n %}" + notice)
+        expanded = template.render(Context({"show_all_unresolved": True, "has_older_unpaid": False}))
+        self.assertIn("alert-info", expanded)
+        self.assertIn("Go back to current contracts", expanded)
+        self.assertNotIn("older contracts", expanded)
+        self.assertNotIn("pending unpaid reviews older", expanded)
+        current = template.render(Context({"show_all_unresolved": False, "has_older_unpaid": False}))
+        self.assertNotIn("alert", current)
+        warning = template.render(Context({"show_all_unresolved": False, "has_older_unpaid": True}))
+        self.assertIn("alert-warning", warning)
+        self.assertIn("pending unpaid reviews older", warning)
+
     def setUp(self):
         self.now = timezone.now()
         corp = EveCorporationInfo.objects.create(
@@ -92,6 +109,33 @@ class ReviewPageTests(TestCase):
             CorporateContractSubsidy.objects.filter(contract=contract).update(review_status=status)
         expanded = reviewable_contracts(None, self.now, 10001, pending_before=cutoff)
         self.assertSetEqual(set(expanded.values_list("pk", flat=True)), {old_pending.pk, recent_approved.pk})
+
+    @patch("aasubsidy.contracts.view.reviewer_table", return_value=[])
+    @patch("aasubsidy.contracts.view.timezone.now")
+    @patch("aasubsidy.contracts.reviews._effective_corporation_id", side_effect=lambda value: value)
+    @patch("aasubsidy.contracts.reviews.get_active_pricing_config", return_value={})
+    @patch("aasubsidy.contracts.view.SubsidyConfig.active")
+    def test_rollover_warning_requires_old_unpaid_pending_review(self, active, _pricing, _corp, now, _table):
+        now.return_value = self.now
+        active.return_value = SubsidyConfig(corporation_id=10001, close_match_threshold=70)
+        cutoff = self.now - timedelta(days=30)
+        approved = self.make_contract(20, cutoff - timedelta(days=1))
+        rejected = self.make_contract(21, cutoff - timedelta(days=1))
+        CorporateContractSubsidy.objects.filter(contract=approved).update(review_status=1)
+        CorporateContractSubsidy.objects.filter(contract=rejected).update(review_status=-1)
+        self.make_contract(22, cutoff - timedelta(days=1), paid=True)
+        self.make_contract(23, cutoff)
+
+        request = RequestFactory().get("/")
+        request.user = SimpleNamespace(is_authenticated=False)
+        view = ReviewerView()
+        view.setup(request)
+        self.assertFalse(view.get_context_data()["has_older_unpaid"])
+
+        pending = self.make_contract(24, cutoff - timedelta(seconds=1))
+        self.assertTrue(view.get_context_data()["has_older_unpaid"])
+        CorporateContractSubsidy.objects.filter(contract=pending).update(review_status=1)
+        self.assertFalse(view.get_context_data()["has_older_unpaid"])
 
     @patch("aasubsidy.contracts.view.Fitting.objects")
     @patch("aasubsidy.contracts.view.reviewer_table", return_value=[])
