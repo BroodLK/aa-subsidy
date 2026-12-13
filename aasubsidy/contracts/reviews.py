@@ -216,6 +216,8 @@ def reviewer_table(
             doctrine_html = (
                 f'<div class="text-success">Accepted once: {selected_name}</div>'
             )
+        elif is_forced:
+            doctrine_html = f"<div>{selected_name}</div>"
         elif is_ambiguous:
             doctrine_html = (
                 f'<div class="text-warning">Ambiguous: {selected_name}</div>'

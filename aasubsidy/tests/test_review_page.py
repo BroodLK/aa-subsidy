@@ -7,7 +7,7 @@ from corptools.models import CorporateContract, CorporationAudit, EveName
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
-from aasubsidy.contracts.reviews import reviewable_contracts
+from aasubsidy.contracts.reviews import reviewable_contracts, reviewer_table
 from aasubsidy.contracts.view import ReviewerView
 from aasubsidy.models import CorporateContractSubsidy, SubsidyConfig
 
@@ -41,6 +41,28 @@ class ReviewPageTests(TestCase):
         )
         CorporateContractSubsidy.objects.create(contract=contract, paid=paid)
         return contract
+
+    @patch("aasubsidy.contracts.reviews.get_fitting_pricing_map", return_value={})
+    @patch("aasubsidy.contracts.reviews._bulk_display_issuer_names", return_value={})
+    @patch("aasubsidy.contracts.reviews.get_or_match_contracts")
+    @patch("aasubsidy.contracts.reviews._effective_corporation_id", side_effect=lambda value: value)
+    @patch("aasubsidy.contracts.reviews.get_active_pricing_config", return_value={})
+    @patch("aasubsidy.contracts.reviews.SubsidyConfig.active", return_value=SubsidyConfig())
+    def test_forced_doctrine_displays_without_review_warning(self, _cfg, _pricing, _corp, matches, _names, _fits):
+        contract = self.make_contract(1, self.now)
+        result = SimpleNamespace(
+            matched_fitting_id=42, matched_fitting_name="Fleet Fit", evidence={},
+            match_source="forced", match_status="needs_review", score=50,
+            warnings=[{"code": "ambiguous_match"}], hard_failures=[],
+        )
+        matches.return_value = {int(contract.pk): result}
+        rows = reviewer_table(self.now - timedelta(days=30), self.now, 10001)
+        self.assertEqual(rows[0]["doctrine"], "<div>Fleet Fit</div>")
+        result.match_source = "auto"
+        result.warnings = []
+        result.score = 80
+        rows = reviewer_table(self.now - timedelta(days=30), self.now, 10001)
+        self.assertEqual(rows[0]["doctrine"], '<div class="text-warning">Needs review: Fleet Fit</div>')
 
     @patch("aasubsidy.contracts.reviews._effective_corporation_id", side_effect=lambda value: value)
     @patch("aasubsidy.contracts.reviews.get_active_pricing_config", return_value={})

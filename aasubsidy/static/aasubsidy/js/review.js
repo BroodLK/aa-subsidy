@@ -249,6 +249,8 @@
           doctrineHtml = '<div class="text-muted">No Match</div>';
         } else if (isManualAccept) {
           doctrineHtml = `<div class="text-success">Accepted once: ${escapeHtml(selectedName)}</div>`;
+        } else if (analysis.match_source === 'forced') {
+          doctrineHtml = `<div>${escapeHtml(selectedName)}</div>`;
         } else if (isAmbiguous) {
           doctrineHtml = `<div class="text-warning">Ambiguous: ${escapeHtml(selectedName)}</div>`;
         } else if (analysis.match_status === 'needs_review') {
