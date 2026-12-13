@@ -119,6 +119,8 @@
         $(document).ready(() => {
             $('#paymentsTable').DataTable({
                 language: {url: '{{ DT_LANG_PATH }}'},
+                stateSave: true,
+                stateDuration: 0,
                 paging: false,
                 searching: false,
                 info: false,
