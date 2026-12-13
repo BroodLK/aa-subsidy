@@ -79,6 +79,20 @@ class ReviewPageTests(TestCase):
         self.assertSetEqual(set(recent.values_list("pk", flat=True)), {boundary.pk})
         self.assertSetEqual(set(all_unpaid.values_list("pk", flat=True)), {old.pk, boundary.pk})
 
+    @patch("aasubsidy.contracts.reviews._effective_corporation_id", side_effect=lambda value: value)
+    @patch("aasubsidy.contracts.reviews.get_active_pricing_config", return_value={})
+    @patch("aasubsidy.contracts.reviews.SubsidyConfig.active", return_value=SubsidyConfig())
+    def test_expanded_query_only_adds_older_pending_reviews(self, *_):
+        cutoff = self.now - timedelta(days=30)
+        old_pending = self.make_contract(10, cutoff - timedelta(seconds=1))
+        old_approved = self.make_contract(11, cutoff - timedelta(days=1))
+        old_rejected = self.make_contract(12, cutoff - timedelta(days=1))
+        recent_approved = self.make_contract(13, cutoff)
+        for contract, status in ((old_approved, 1), (old_rejected, -1), (recent_approved, 1)):
+            CorporateContractSubsidy.objects.filter(contract=contract).update(review_status=status)
+        expanded = reviewable_contracts(None, self.now, 10001, pending_before=cutoff)
+        self.assertSetEqual(set(expanded.values_list("pk", flat=True)), {old_pending.pk, recent_approved.pk})
+
     @patch("aasubsidy.contracts.view.Fitting.objects")
     @patch("aasubsidy.contracts.view.reviewer_table", return_value=[])
     @patch("aasubsidy.contracts.view.reviewable_contracts")
@@ -96,5 +110,5 @@ class ReviewPageTests(TestCase):
             context = view.get_context_data()
             self.assertTrue(context["has_older_unpaid"])
             self.assertEqual(context["show_all_unresolved"], expected_start is None)
-            table.assert_called_with(expected_start, self.now, corporation_id=10001)
-        query.return_value.filter.assert_called_with(date_issued__lt=self.now - timedelta(days=30))
+            table.assert_called_with(expected_start, self.now, corporation_id=10001, pending_before=self.now - timedelta(days=30) if expected_start is None else None)
+        query.return_value.filter.assert_called_with(date_issued__lt=self.now - timedelta(days=30), aasubsidy_meta__review_status=0)

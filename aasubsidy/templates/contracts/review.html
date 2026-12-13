@@ -17,7 +17,7 @@
 
   {% if has_older_unpaid %}
   <div class="alert alert-warning" role="alert">
-    {% trans "There are unpaid contracts older than 30 days that may need review." %}
+    {% trans "There are pending unpaid reviews older than 30 days." %}
     {% if not show_all_unresolved %}
     <a class="btn btn-warning btn-sm ms-2" href="?all_unresolved=1">{% trans "Load all unresolved reviews" %}</a>
     {% else %}

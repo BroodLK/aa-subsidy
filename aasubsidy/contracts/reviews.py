@@ -3,6 +3,7 @@ from datetime import datetime
 
 from allianceauth.eveonline.models import EveCharacter
 from corptools.models import CorporateContract
+from django.db.models import Q
 from eveuniverse.models import EveEntity
 
 from ..models import CorporateContractSubsidy, SubsidyConfig
@@ -50,7 +51,8 @@ def _match_source_label(source: str) -> str:
 
 
 def reviewable_contracts(
-    start: datetime | None, end: datetime, corporation_id: int | None = None
+    start: datetime | None, end: datetime, corporation_id: int | None = None,
+    pending_before: datetime | None = None,
 ):
     cfg_model = SubsidyConfig.active()
     cfg = get_active_pricing_config()
@@ -69,6 +71,10 @@ def reviewable_contracts(
     )
     if start is not None:
         base_subsidies = base_subsidies.filter(contract__date_issued__gte=start)
+    if pending_before is not None:
+        base_subsidies = base_subsidies.filter(
+            Q(contract__date_issued__gte=pending_before) | Q(review_status=0)
+        )
     if corporation_id is not None:
         base_subsidies = base_subsidies.filter(
             contract__corporation__corporation__corporation_id=corporation_id
@@ -86,10 +92,11 @@ def reviewable_contracts(
 
 
 def reviewer_table(
-    start: datetime | None, end: datetime, corporation_id: int | None = None
+    start: datetime | None, end: datetime, corporation_id: int | None = None,
+    pending_before: datetime | None = None,
 ):
     cfg_model = SubsidyConfig.active()
-    base_contracts = reviewable_contracts(start, end, corporation_id)
+    base_contracts = reviewable_contracts(start, end, corporation_id, pending_before)
 
     contracts = list(
         base_contracts.select_related(

@@ -515,11 +515,12 @@ class ReviewerView(PermissionRequiredMixin, TemplateView):
         ctx["show_all_unresolved"] = show_all
         ctx["has_older_unpaid"] = (
             reviewable_contracts(None, end, corporation_id=cfg.corporation_id)
-            .filter(date_issued__lt=start)
+            .filter(date_issued__lt=start, aasubsidy_meta__review_status=0)
             .exists()
         )
         ctx["contracts"] = reviewer_table(
-            None if show_all else start, end, corporation_id=cfg.corporation_id
+            None if show_all else start, end, corporation_id=cfg.corporation_id,
+            pending_before=start if show_all else None,
         )
         ctx["all_fits"] = Fitting.objects.only("id", "name").order_by("name")
         ctx["close_match_threshold"] = float(cfg.close_match_threshold)
