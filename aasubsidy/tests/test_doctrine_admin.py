@@ -11,6 +11,14 @@ from aasubsidy.contracts.doctrines import (
 
 
 class DoctrineAdminTests(SimpleTestCase):
+    def test_detail_links_fittings_without_displaying_ids(self):
+        source = get_template("admin/doctrine_detail.html").template.source
+        self.assertNotIn('"Fitting ID"', source)
+        self.assertNotIn("<td>{{ f.id }}</td>", source)
+        self.assertIn('href="/fittings/fit/{{ f.id }}/" target="_blank"', source)
+        self.assertIn('name="requested_{{ f.id }}"', source)
+        self.assertIn('colspan="2"', source)
+
     def test_list_retains_fit_editor_without_bulk_input(self):
         source = get_template("admin/doctrines.html").template.source
         self.assertNotIn('name="requested"', source)

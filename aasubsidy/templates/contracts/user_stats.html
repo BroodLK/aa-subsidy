@@ -10,6 +10,12 @@
       </h3>
     </div>
     <div class="card-body p-2">
+      {% if not is_global_stats %}
+      <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link {% if not show_all_contracts %}active{% endif %}" href="{% url 'aasubsidy:user_stats' %}">{% trans "Review Contracts" %}</a></li>
+        <li class="nav-item"><a class="nav-link {% if show_all_contracts %}active{% endif %}" href="{% url 'aasubsidy:user_stats' %}?view=all">{% trans "All Contracts" %}</a></li>
+      </ul>
+      {% endif %}
       <div class="table-responsive mb-3">
         <table id="statsByCharacterTable" class="table table-sm align-middle mb-0 table-bordered">
           <thead class="table-dark">

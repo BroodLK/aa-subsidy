@@ -42,6 +42,7 @@ from ..models import (
     DoctrineSubstitutionRule,
     FittingClaim,
     SubsidyConfig,
+    UnreadReview,
     UserTablePreference,
 )
 from ..tasks import (
@@ -417,19 +418,30 @@ class UserStatsView(LoginRequiredMixin, PermissionRequiredMixin, TemplateView):
 
         char_eve_ids = _all_character_ids_for_user(self.request.user)
         cfg = SubsidyConfig.active()
+        show_all = self.request.GET.get("view") == "all"
         contracts_qs = (
             _contract_queryset_for_corporation(cfg.corporation_id)
             .filter(issuer_name__eve_id__in=char_eve_ids)
             .select_related("issuer_name", "start_location_name", "aasubsidy_meta")
             .order_by("-date_issued")
         )
-        contracts_qs = apply_contract_exclusions(contracts_qs, cfg)
+        if not show_all:
+            end = timezone.now()
+            board_rows = reviewer_table(
+                end - timedelta(days=30), end, corporation_id=cfg.corporation_id
+            )
+            board_ids = [row["id"] for row in board_rows]
+            contracts_qs = contracts_qs.filter(contract_id__in=board_ids)
+            UnreadReview.objects.filter(
+                user=self.request.user, subsidy__contract__in=contracts_qs
+            ).delete()
 
         per_character, per_character_totals, rows = _build_stats_payload(contracts_qs)
         ctx["per_character"] = per_character
         ctx["per_character_totals"] = per_character_totals
         ctx["contracts"] = rows
         ctx["is_global_stats"] = False
+        ctx["show_all_contracts"] = show_all
         return ctx
 
 
@@ -597,6 +609,18 @@ class ReviewSummariesView(PermissionRequiredMixin, View):
         return JsonResponse({"ok": True, "rows": rows})
 
 
+def _notify_review_change(contract, subsidy):
+    from ..templatetags.subsidy_notifications import current_review_contract_ids
+
+    if contract.contract_id not in current_review_contract_ids():
+        return
+    owner_id = CharacterOwnership.objects.filter(
+        character__character_id=contract.issuer_id
+    ).values_list("user_id", flat=True).first()
+    if owner_id is not None:
+        UnreadReview.objects.get_or_create(user_id=owner_id, subsidy=subsidy)
+
+
 @method_decorator(csrf_exempt, name="dispatch")
 class ApproveView(PermissionRequiredMixin, View):
     permission_required = "aasubsidy.review_subsidy"
@@ -633,9 +657,12 @@ class ApproveView(PermissionRequiredMixin, View):
                     {"ok": False, "error": "invalid_subsidy_amount"}, status=400
                 )
 
+        changed = meta.review_status != 1
         meta.review_status = 1
         meta.reason = reason
         meta.save(update_fields=["review_status", "reason", "subsidy_amount"])
+        if changed:
+            _notify_review_change(cc, meta)
 
         messages.success(request, "Contract approved.")
         return JsonResponse(
@@ -685,9 +712,12 @@ class DenyView(PermissionRequiredMixin, View):
                     {"ok": False, "error": "invalid_subsidy_amount"}, status=400
                 )
 
+        changed = meta.review_status != -1
         meta.review_status = -1
         meta.reason = reason
         meta.save(update_fields=["review_status", "reason", "subsidy_amount"])
+        if changed:
+            _notify_review_change(cc, meta)
 
         messages.success(request, "Contract denied.")
         return JsonResponse(

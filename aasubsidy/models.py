@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.db import models
 
 
@@ -139,6 +140,17 @@ class CorporateContractSubsidy(models.Model):
         if self.review_status == -1:
             return -1
         return 0
+
+
+class UnreadReview(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    subsidy = models.ForeignKey(CorporateContractSubsidy, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "subsidy"], name="unique_unread_review")
+        ]
 
 
 class DoctrineMatchProfile(models.Model):

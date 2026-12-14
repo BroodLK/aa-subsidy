@@ -4,17 +4,105 @@ from unittest.mock import patch
 
 from allianceauth.eveonline.models import EveCorporationInfo
 from corptools.models import CorporateContract, CorporationAudit, EveName
+from django.contrib.auth import get_user_model
 from django.template import Context, Engine
 from django.template.loader import get_template
 from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
 from aasubsidy.contracts.reviews import reviewable_contracts, reviewer_table
-from aasubsidy.contracts.view import ReviewerView
-from aasubsidy.models import CorporateContractSubsidy, SubsidyConfig
+from aasubsidy.contracts.view import ApproveView, DenyView, ReviewerView, UserStatsView
+from aasubsidy.models import CorporateContractSubsidy, SubsidyConfig, UnreadReview
+from aasubsidy.templatetags.subsidy_notifications import unread_review_count
 
 
 class ReviewPageTests(TestCase):
+    @patch("aasubsidy.contracts.view.reviewer_table")
+    @patch("aasubsidy.contracts.view._all_character_ids_for_user", return_value=[90001])
+    @patch("aasubsidy.contracts.view._effective_corporation_id", side_effect=lambda value: value)
+    @patch("aasubsidy.contracts.view.SubsidyConfig.active")
+    def test_my_stats_subtabs_scope_rows_and_totals(self, active, _corp, _characters, board):
+        active.return_value = SubsidyConfig(corporation_id=10001)
+        eligible = self.make_contract(80, self.now)
+        excluded = self.make_contract(81, self.now, contract_type="courier")
+        CorporateContractSubsidy.objects.filter(contract=eligible).update(
+            review_status=1, subsidy_amount=100
+        )
+        board.return_value = [{"id": eligible.contract_id}]
+        user = get_user_model().objects.create_user(username="stats-owner")
+
+        def context(path):
+            request = RequestFactory().get(path)
+            request.user = user
+            view = UserStatsView()
+            view.setup(request)
+            return view.get_context_data()
+
+        current = context("/")
+        self.assertEqual([row["id"] for row in current["contracts"]], [eligible.contract_id])
+        self.assertEqual(current["per_character_totals"]["contract_count"], 1)
+        self.assertFalse(current["show_all_contracts"])
+
+        all_contracts = context("/?view=all")
+        self.assertSetEqual(
+            {row["id"] for row in all_contracts["contracts"]},
+            {eligible.contract_id, excluded.contract_id},
+        )
+        self.assertEqual(all_contracts["per_character_totals"]["contract_count"], 2)
+        self.assertTrue(all_contracts["show_all_contracts"])
+        board.assert_called_once()
+
+    @patch("aasubsidy.contracts.view.reviewer_table", return_value=[{"id": 90}])
+    @patch("aasubsidy.contracts.view._all_character_ids_for_user", return_value=[90001])
+    @patch("aasubsidy.templatetags.subsidy_notifications.current_review_contract_ids", return_value=[90, 91])
+    @patch("aasubsidy.contracts.view.CharacterOwnership.objects")
+    @patch("aasubsidy.contracts.view.messages.success")
+    @patch("aasubsidy.contracts.view._effective_corporation_id", side_effect=lambda value: value)
+    @patch("aasubsidy.contracts.view.SubsidyConfig.active")
+    def test_decisions_notify_owner_and_stats_clears_only_their_updates(
+        self, active, _corp, _messages, ownership, _eligible, _characters, _board
+    ):
+        active.return_value = SubsidyConfig(corporation_id=10001)
+        owner = get_user_model().objects.create_user(username="owner")
+        other = get_user_model().objects.create_user(username="other")
+        ownership.filter.return_value.values_list.return_value.first.return_value = owner.pk
+        contract = self.make_contract(90, self.now)
+        other_contract = self.make_contract(91, self.now)
+        UnreadReview.objects.create(user=other, subsidy=other_contract.aasubsidy_meta)
+        request = RequestFactory().post("/", {"reason": "test"})
+
+        self.assertEqual(ApproveView().post(request, contract.contract_id).status_code, 200)
+        self.assertEqual(unread_review_count(owner), 1)
+        self.assertEqual(ApproveView().post(request, contract.contract_id).status_code, 200)
+        self.assertEqual(unread_review_count(owner), 1)
+        self.assertEqual(DenyView().post(request, contract.contract_id).status_code, 200)
+        self.assertEqual(unread_review_count(owner), 1)
+
+        stats_request = RequestFactory().get("/")
+        stats_request.user = owner
+        view = UserStatsView()
+        view.setup(stats_request)
+        view.get_context_data()
+        self.assertEqual(unread_review_count(owner), 0)
+        self.assertEqual(unread_review_count(other), 1)
+        self.assertEqual(ApproveView().post(request, contract.contract_id).status_code, 200)
+        self.assertEqual(unread_review_count(owner), 1)
+
+    @patch("aasubsidy.templatetags.subsidy_notifications.current_review_contract_ids", return_value=[92])
+    @patch("aasubsidy.contracts.view.CharacterOwnership.objects")
+    @patch("aasubsidy.contracts.view.messages.success")
+    @patch("aasubsidy.contracts.view._effective_corporation_id", side_effect=lambda value: value)
+    @patch("aasubsidy.contracts.view.SubsidyConfig.active")
+    def test_missing_owner_and_invalid_rejection_do_not_create_notifications(
+        self, active, _corp, _messages, ownership, _eligible
+    ):
+        active.return_value = SubsidyConfig(corporation_id=10001)
+        ownership.filter.return_value.values_list.return_value.first.return_value = None
+        contract = self.make_contract(92, self.now)
+        request = RequestFactory().post("/")
+        self.assertEqual(DenyView().post(request, contract.contract_id).status_code, 400)
+        self.assertEqual(ApproveView().post(request, contract.contract_id).status_code, 200)
+        self.assertFalse(UnreadReview.objects.exists())
     def test_rollover_notice_distinguishes_expanded_view_from_warning(self):
         source = get_template("contracts/review.html").template.source
         notice = source[source.index("  {% if show_all_unresolved %}"):source.index('\n  <div class="card mb-4">')]

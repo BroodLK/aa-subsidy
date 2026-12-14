@@ -30,7 +30,6 @@
     <table class="table table-sm table-dark align-middle">
       <thead>
         <tr>
-          <th>{% trans "Fitting ID" %}</th>
           <th>{% trans "Doctrine" %}</th>
           <th class="text-end">{% trans "Requested" %}</th>
         </tr>
@@ -38,8 +37,7 @@
       <tbody>
         {% for f in fittings %}
         <tr>
-          <td>{{ f.id }}</td>
-          <td>{{ f.name }}</td>
+          <td><a href="/fittings/fit/{{ f.id }}/" target="_blank" rel="noopener noreferrer">{{ f.name }}</a></td>
           <td class="text-end">
             <input class="form-control form-control-sm d-inline-block w-auto"
                    type="number" min="0" step="1"
@@ -47,7 +45,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="3" class="text-center text-muted">{% trans "No fittings in this doctrine." %}</td></tr>
+        <tr><td colspan="2" class="text-center text-muted">{% trans "No fittings in this doctrine." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

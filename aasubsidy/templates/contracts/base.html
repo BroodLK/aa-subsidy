@@ -1,6 +1,6 @@
 {% extends 'allianceauth/base-bs5.html' %}
 
-{% load i18n static %}
+{% load i18n static subsidy_notifications %}
 
 {% block extra_css %}
     <link rel="stylesheet" href="{% static 'aasubsidy/css/aasubsidy.css' %}">
@@ -53,6 +53,10 @@
             <a class="nav-link {% if request.resolver_match.url_name == 'user_stats' %}active{% endif %}"
                href="{% url 'aasubsidy:user_stats' %}">
                 {% trans "My Stats" %}
+                {% unread_review_count request.user as unread_reviews %}
+                {% if unread_reviews %}
+                <span class="badge rounded-pill bg-danger" aria-label="{% trans 'Unread review updates' %}">{{ unread_reviews }}</span>
+                {% endif %}
             </a>
         </li>
         {% endif %}
